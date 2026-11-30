@@ -10,7 +10,7 @@ import { ScheduleGrid } from "@/components/ScheduleGrid";
 import { Avatar, Button, Card, Tag } from "@/components/ui";
 import { getRepo } from "@/lib/data";
 import { resetDemo } from "@/lib/data/demoRepo";
-import { personalityOf, toVector } from "@/lib/quiz";
+import { isLegacy, personalityOf, toVector } from "@/lib/quiz";
 import type { Profile } from "@/lib/types";
 
 function EditLink({ step, label }: { step: string; label: string }) {
@@ -39,7 +39,7 @@ function Me({ me }: { me: Profile }) {
   }
 
   return (
-    <AppShell me={me.id} title="Profil kamu" action={<EditLink step="profile" label="Edit" />}>
+    <AppShell me={me.id} title="Profil" action={<EditLink step="profile" label="Edit" />}>
       <div className="flex items-center gap-4">
         <Avatar name={me.fullName} size={64} />
         <div className="min-w-0">
@@ -57,6 +57,12 @@ function Me({ me }: { me: Profile }) {
             <Tag key={c}>{c}</Tag>
           ))}
         </div>
+      )}
+
+      {isLegacy(me.quizAnswers!) && (
+        <Link href="/onboarding?edit=quiz" className="mt-6 block rounded-2xl bg-accent-soft px-4 py-3 text-[13px] text-accent-ink">
+          <strong>Kuis sekarang 10 soal</strong> dengan dimensi baru Ritme sesi. Ulangi kuis supaya rekomendasi dan Study Pact lebih tepat.
+        </Link>
       )}
 
       <Card className="mt-6">

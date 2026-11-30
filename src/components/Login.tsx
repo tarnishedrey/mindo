@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, MessagesSquare, Sparkles } from "lucide-react";
+import { Handshake, PawPrint, Sparkles, UsersRound } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { isCampus } from "@/lib/campus";
@@ -9,12 +9,14 @@ import { PlainShell } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { DemoNotice } from "./DemoNotice";
 import { Logo } from "./Logo";
+import { Mondy } from "./Mondy";
 import { Button, ErrorNote, Field, Input, Spinner } from "./ui";
 
 const steps = [
-  { icon: Sparkles, title: "Isi kuis 2 menit", body: "8 pertanyaan tentang cara belajarmu." },
-  { icon: CalendarCheck, title: "Dapat rekomendasi", body: "Diurutkan dari kebiasaan dan jadwal yang paling cocok." },
-  { icon: MessagesSquare, title: "Ajak belajar bareng", body: "Ngobrol dan atur sesi belajar dari chat." },
+  { icon: Sparkles, title: "Isi kuis 3 menit", body: "10 pertanyaan tentang cara belajarmu bareng orang lain." },
+  { icon: UsersRound, title: "Temukan yang cocok", body: "Diurutkan dari kebiasaan, jadwal, dan mood hari ini." },
+  { icon: Handshake, title: "Belajar dengan Study Pact", body: "Aturan sesi yang disusun dari perbedaan kalian." },
+  { icon: PawPrint, title: "Rawat Mondy berdua", body: "Check-in setiap selesai belajar untuk menjaga streak." },
 ];
 
 const demoJudge = { email: "juri@demo.mindo.test", password: "mindo-demo" };
@@ -34,7 +36,7 @@ function GoogleIcon() {
 export function Login() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = params.get("next") || "/discover";
+  const next = params.get("next") || "/home";
   const { user, profile, loading } = useAuth();
   const repo = getRepo();
   const isDemo = repo.mode === "demo";
@@ -98,22 +100,25 @@ export function Login() {
 
   return (
     <PlainShell>
-      <div className="flex flex-1 flex-col px-6 pb-8 pt-10">
+      <div className="flex flex-1 flex-col px-6 pb-8 pt-8">
         <Logo />
 
-        <section className="mt-10">
+        <section className="mt-8">
+          <div className="mb-5 flex h-36 items-end justify-center rounded-[28px] bg-surface-2">
+            <Mondy face="happy" size={124} className="animate-bob" />
+          </div>
           <h1 className="text-[28px] font-bold leading-tight text-ink">
-            Temukan teman belajar yang <span className="text-brand">cara belajarnya cocok</span> denganmu.
+            Temukan teman belajar yang <span className="text-accent-ink">cara belajarnya cocok</span> denganmu.
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-muted">
             Mindo mempertemukanmu dengan mahasiswa yang kebiasaan belajarnya sejalan, supaya belajar bareng terasa nyaman.
           </p>
         </section>
 
-        <ol className="mt-8 space-y-4">
+        <ol className="mt-7 space-y-3.5">
           {steps.map(({ icon: Icon, title, body }) => (
             <li key={title} className="flex items-center gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
                 <Icon size={20} />
               </div>
               <div>

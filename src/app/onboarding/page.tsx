@@ -65,9 +65,9 @@ function Onboarding() {
     }
     if (hydrated) return;
     if (profile) {
-      const { id: _id, createdAt: _c, isSample: _s, ...rest } = profile;
+      const { id: _id, createdAt: _c, isSample: _s, mood: _m, moodDate: _d, ...rest } = profile;
       setForm(rest);
-      if (profile.quizAnswers) setAnswers(profile.quizAnswers);
+      if (profile.quizAnswers?.length === questions.length) setAnswers(profile.quizAnswers);
     } else if (user.name) {
       setForm((f) => ({ ...f, fullName: user.name }));
     }
@@ -232,11 +232,11 @@ function Onboarding() {
                   disabled={busy}
                   onClick={() => void answer(s.value)}
                   className={cx(
-                    "flex h-14 w-full items-center gap-3 rounded-xl border px-4 text-left text-[15px] font-medium transition-colors",
+                    "flex min-h-14 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-[15px] font-medium transition-colors",
                     answers[qIndex] === s.value ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface text-ink hover:border-brand",
                   )}
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-canvas text-sm text-muted">{s.value}</span>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm text-muted">{s.value}</span>
                   {s.label}
                 </button>
               ))}

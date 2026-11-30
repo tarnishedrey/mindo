@@ -1,27 +1,28 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink: #16213e;
-  --color-muted: #5b6478;
-  --color-faint: #8a92a6;
-  --color-line: #e3e6ee;
-  --color-canvas: #f5f6fa;
+  --color-ink: #2a1a10;
+  --color-muted: #85685a;
+  --color-faint: #a08575;
+  --color-line: #eedccb;
+  --color-canvas: #fff7f1;
   --color-surface: #ffffff;
+  --color-surface-2: #fff0e3;
 
-  --color-brand: #3b5bdb;
-  --color-brand-strong: #2c46b0;
-  --color-brand-soft: #e8edff;
+  --color-brand: #5c381f;
+  --color-brand-strong: #3f2614;
+  --color-brand-soft: #f6e4d3;
 
-  --color-accent: #e8a300;
-  --color-accent-soft: #fff4d6;
-  --color-accent-ink: #7a5400;
+  --color-accent: #e08a2e;
+  --color-accent-soft: #fdebd3;
+  --color-accent-ink: #8a4b0f;
 
-  --color-ok: #12805c;
-  --color-ok-soft: #e3f5ee;
-  --color-danger: #c2410c;
-  --color-danger-soft: #fdebe3;
+  --color-ok: #2f8f5b;
+  --color-ok-soft: #e2f3e8;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
 
   --radius-card: 1.25rem;
 }
@@ -35,6 +36,7 @@ body {
 
 body {
   font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
 }
 
 .pb-safe {
@@ -54,8 +56,23 @@ body {
 .animate-rise {
   animation: rise 0.25s ease-out both;
 }
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.animate-bob {
+  animation: bob 3s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise {
+  .animate-rise,
+  .animate-bob {
     animation: none;
   }
 }

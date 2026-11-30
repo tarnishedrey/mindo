@@ -1,6 +1,8 @@
-import type { AuthUser, Connection, Message, Profile, StudySession } from "../types";
+import type { AuthUser, Connection, Message, MessageKind, MessageMeta, Mood, Profile, StudySession } from "../types";
 
-export type ProfileInput = Omit<Profile, "id" | "createdAt" | "isSample">;
+export type ProfileInput = Omit<Profile, "id" | "createdAt" | "isSample" | "mood" | "moodDate">;
+
+export type MessageExtra = { kind?: MessageKind; session?: StudySession; meta?: MessageMeta };
 
 export interface Repo {
   readonly mode: "supabase" | "demo";
@@ -14,6 +16,7 @@ export interface Repo {
 
   getMe(): Promise<Profile | null>;
   saveMe(input: ProfileInput): Promise<Profile>;
+  saveMood(mood: Mood | null, day: string): Promise<Profile>;
   getProfile(id: string): Promise<Profile | null>;
   listProfiles(): Promise<Profile[]>;
 
@@ -23,8 +26,11 @@ export interface Repo {
   onConnsChange(cb: () => void): () => void;
 
   listMsgs(connectionId: string): Promise<Message[]>;
-  sendMsg(connectionId: string, body: string, session?: StudySession): Promise<Message>;
+  listActivity(): Promise<Message[]>;
+  sendMsg(connectionId: string, body: string, extra?: MessageExtra): Promise<Message>;
   onMsg(connectionId: string, cb: (m: Message) => void): () => void;
 }
+
+export const activityKinds: MessageKind[] = ["session", "agree", "checkin"];
 
 export class RepoError extends Error {}
