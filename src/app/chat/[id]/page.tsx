@@ -309,8 +309,11 @@ function Chat({ me }: { me: Profile }) {
     return repo.onMsg(conn.id, (m) => setMessages((xs) => (xs && !xs.some((x) => x.id === m.id) ? [...xs, m] : xs)));
   }, [conn?.id, conn?.status]);
 
+  const seen = useRef(0);
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (!messages?.length) return;
+    endRef.current?.scrollIntoView({ behavior: seen.current ? "smooth" : "auto" });
+    seen.current = messages.length;
   }, [messages?.length]);
 
   const msgs = useMemo(() => messages ?? [], [messages]);
@@ -485,7 +488,7 @@ function Chat({ me }: { me: Profile }) {
           session={session}
           onClose={() => {
             setCheckin(false);
-            if (wantsCheckin) router.replace(`/chat/${id}`);
+            if (wantsCheckin) router.replace(`/chat/${id}`, { scroll: false });
           }}
           onSend={(comfort, followed, helpful) =>
             send("Check-in", { kind: "checkin", meta: { day: todayKey(), ref: session?.id, comfort, followed, helpful } })
