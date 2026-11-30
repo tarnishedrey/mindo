@@ -89,3 +89,6 @@ begin
   values (new.connection_id, other, replies[(n % 4) + 1]);
   return new;
 end $$;
+
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.profiles, public.connections, public.messages to service_role;

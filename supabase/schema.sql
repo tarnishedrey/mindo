@@ -188,3 +188,5 @@ grant select, insert on public.messages to authenticated;
 grant execute on function public.is_campus_email(text) to authenticated;
 grant execute on function public.is_accepted_member(uuid) to authenticated;
 revoke all on public.profiles, public.connections, public.messages from anon;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.profiles, public.connections, public.messages to service_role;
