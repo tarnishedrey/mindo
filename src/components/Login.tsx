@@ -9,7 +9,7 @@ import { PlainShell } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { DemoNotice } from "./DemoNotice";
 import { Logo } from "./Logo";
-import { Mondy } from "./Mondy";
+import { MondyPeek } from "./Mondy";
 import { Button, ErrorNote, Field, Input, Spinner } from "./ui";
 
 const steps = [
@@ -104,8 +104,8 @@ export function Login() {
         <Logo />
 
         <section className="mt-8">
-          <div className="mb-5 flex h-36 items-end justify-center rounded-[28px] bg-surface-2">
-            <Mondy face="happy" size={124} className="animate-bob" />
+          <div className="mb-5 flex h-40 items-end justify-center overflow-hidden rounded-[28px] bg-surface-2">
+            <MondyPeek width={210} />
           </div>
           <h1 className="text-[28px] font-bold leading-tight text-ink">
             Temukan teman belajar yang <span className="text-accent-ink">cara belajarnya cocok</span> denganmu.

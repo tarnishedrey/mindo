@@ -6,17 +6,18 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTML
 
 const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "soft" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white shadow-sm hover:bg-brand-strong disabled:bg-brand/40 disabled:shadow-none",
-  secondary: "bg-surface text-ink border border-line hover:border-brand disabled:opacity-50",
+  primary: "bg-brand text-white hover:bg-brand-strong disabled:bg-brand/40",
+  secondary: "bg-surface text-brand border border-line hover:border-brand disabled:opacity-50",
+  soft: "bg-brand-soft text-brand hover:bg-[#efd8c2] disabled:opacity-50",
   ghost: "text-brand hover:bg-brand-soft disabled:opacity-50",
   danger: "bg-surface text-danger border border-line hover:border-danger disabled:opacity-50",
 };
 
 type Size = "md" | "sm" | "icon";
 const sizes: Record<Size, string> = {
-  md: "h-12 px-5 text-sm",
+  md: "h-11 px-5 text-sm",
   sm: "h-10 px-4 text-[13px]",
   icon: "h-10 w-10 text-sm",
 };
@@ -32,7 +33,7 @@ export function Button({
     <button
       {...props}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl font-semibold transition-colors disabled:cursor-not-allowed",
+        "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:cursor-not-allowed",
         sizes[size],
         variants[variant],
         block && "w-full",
@@ -59,7 +60,7 @@ export function ButtonLink({
     <Link
       href={href}
       className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition-colors",
+        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors",
         sizes[size],
         variants[variant],
         block && "w-full",
@@ -114,8 +115,8 @@ export function Chip({
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        "h-9 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors",
-        active ? "border-brand bg-brand text-white" : "border-line bg-surface text-muted hover:border-brand hover:text-ink",
+        "h-8 shrink-0 rounded-full border px-3.5 text-[13px] font-medium transition-colors",
+        active ? "border-brand bg-brand text-white" : "border-line bg-surface text-brand hover:border-brand",
       )}
     >
       {children}
