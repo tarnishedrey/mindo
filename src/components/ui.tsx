@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 
@@ -9,7 +9,7 @@ const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).
 type Variant = "primary" | "secondary" | "soft" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-white hover:bg-brand-strong disabled:bg-brand/40",
-  secondary: "bg-surface text-brand border border-line hover:border-brand disabled:opacity-50",
+  secondary: "bg-surface text-brand border border-brand/30 hover:border-brand disabled:opacity-50",
   soft: "bg-brand-soft text-brand hover:bg-[#efd8c2] disabled:opacity-50",
   ghost: "text-brand hover:bg-brand-soft disabled:opacity-50",
   danger: "bg-surface text-danger border border-line hover:border-danger disabled:opacity-50",
@@ -17,10 +17,12 @@ const variants: Record<Variant, string> = {
 
 type Size = "md" | "sm" | "icon";
 const sizes: Record<Size, string> = {
-  md: "h-11 px-5 text-sm",
-  sm: "h-10 px-4 text-[13px]",
+  md: "h-12 px-5 text-[15px]",
+  sm: "h-9 px-4 text-[13px]",
   icon: "h-10 w-10 text-sm",
 };
+
+const shape = "inline-flex shrink-0 items-center justify-center gap-2 rounded-[14px] font-semibold transition-colors";
 
 export function Button({
   variant = "primary",
@@ -32,13 +34,7 @@ export function Button({
   return (
     <button
       {...props}
-      className={cx(
-        "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:cursor-not-allowed",
-        sizes[size],
-        variants[variant],
-        block && "w-full",
-        className,
-      )}
+      className={cx(shape, "disabled:cursor-not-allowed", sizes[size], variants[variant], size === "sm" && "rounded-full", block && "w-full", className)}
     />
   );
 }
@@ -57,15 +53,7 @@ export function ButtonLink({
   children: ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      className={cx(
-        "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-colors",
-        sizes[size],
-        variants[variant],
-        block && "w-full",
-      )}
-    >
+    <Link href={href} className={cx(shape, sizes[size], variants[variant], size === "sm" && "rounded-full", block && "w-full")}>
       {children}
     </Link>
   );
@@ -74,7 +62,7 @@ export function ButtonLink({
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
+      <span className="mb-1.5 block text-sm font-semibold text-brand">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
     </label>
@@ -82,7 +70,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 const inputClass =
-  "w-full rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink placeholder:text-faint outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "w-full rounded-[14px] border border-line bg-canvas px-4 text-[15px] text-ink placeholder:text-faint outline-none focus:border-brand focus:bg-surface focus:ring-2 focus:ring-brand/15";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, "h-12", props.className)} />;
@@ -92,23 +80,36 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={cx(inputClass, "min-h-24 py-3", props.className)} />;
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
+export function FieldBox({
+  icon,
+  label,
+  trailing,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  trailing?: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <div className={cx("rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(63,38,20,0.05)]", className)}>
-      {children}
-    </div>
+    <label className="flex min-h-[64px] items-center gap-3 rounded-[16px] border border-line bg-surface px-4 py-2.5 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+      <span className="shrink-0 text-brand">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-medium text-muted">{label}</span>
+        {children}
+      </span>
+      {trailing}
+    </label>
   );
 }
 
-export function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active?: boolean;
-  onClick?: () => void;
-  children: ReactNode;
-}) {
+export const boxInput = "block w-full bg-transparent text-[15px] font-medium text-ink outline-none placeholder:font-normal placeholder:text-faint";
+
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("rounded-[20px] border border-line bg-surface p-4", className)}>{children}</div>;
+}
+
+export function Chip({ active, onClick, children }: { active?: boolean; onClick?: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
@@ -124,17 +125,124 @@ export function Chip({
   );
 }
 
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: { key: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-full bg-brand-soft p-1">
+      {options.map((o) => (
+        <button
+          key={o.key}
+          type="button"
+          role="radio"
+          aria-checked={value === o.key}
+          onClick={() => onChange(o.key)}
+          className={cx(
+            "h-10 flex-1 rounded-full px-2 text-sm font-semibold transition-colors",
+            value === o.key ? "bg-brand text-white shadow-sm" : "text-brand hover:bg-white/50",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SearchField({
+  value,
+  onChange,
+  onSubmit,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit?: () => void;
+  placeholder: string;
+}) {
+  return (
+    <form
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit?.();
+      }}
+      className="flex h-12 items-center gap-2.5 rounded-full border border-brand/30 bg-surface px-4 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15"
+    >
+      <Search size={18} className="shrink-0 text-brand" aria-hidden />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-muted"
+      />
+      {value && (
+        <button type="button" onClick={() => onChange("")} aria-label="Hapus pencarian" className="rounded-full p-1 text-muted hover:text-brand">
+          <X size={16} />
+        </button>
+      )}
+    </form>
+  );
+}
+
+export function ListRow({
+  icon,
+  title,
+  subtitle,
+  href,
+  onClick,
+  tone = "default",
+  trailing,
+}: {
+  icon: ReactNode;
+  title: string;
+  subtitle?: string;
+  href?: string;
+  onClick?: () => void;
+  tone?: "default" | "danger";
+  trailing?: ReactNode;
+}) {
+  const body = (
+    <>
+      <span className={cx("shrink-0", tone === "danger" ? "text-danger" : "text-brand")}>{icon}</span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className={cx("block truncate text-[15px] font-semibold", tone === "danger" ? "text-danger" : "text-brand")}>{title}</span>
+        {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
+      </span>
+      {trailing ?? (href && <ChevronRight size={18} className="shrink-0 text-muted" />)}
+    </>
+  );
+  const cls = "flex min-h-[60px] w-full items-center gap-3.5 px-1 py-3";
+  return href ? (
+    <Link href={href} className={cls}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={cls}>
+      {body}
+    </button>
+  );
+}
+
 export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "brand" | "accent" | "ok" }) {
   const tones = {
     neutral: "border border-line bg-surface text-muted",
-    brand: "bg-brand-soft text-brand-strong",
+    brand: "bg-brand-soft text-brand",
     accent: "bg-accent-soft text-accent-ink",
     ok: "bg-ok-soft text-ok",
   };
-  return <span className={cx("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium", tones[tone])}>{children}</span>;
+  return <span className={cx("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold", tones[tone])}>{children}</span>;
 }
-
-const avatarColors = ["#5c381f", "#8a4b0f", "#2f8f5b", "#6b4a8a", "#a14a24", "#36627f", "#7a5a12"];
 
 export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
   const initials = name
@@ -143,12 +251,11 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
-  const hash = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   return (
     <div
       aria-hidden
-      className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
-      style={{ width: size, height: size, fontSize: size * 0.36, background: avatarColors[hash % avatarColors.length] }}
+      className="flex shrink-0 items-center justify-center rounded-full bg-accent-soft font-bold text-brand"
+      style={{ width: size, height: size, fontSize: size * 0.34 }}
     >
       {initials || "?"}
     </div>
@@ -156,19 +263,20 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
 }
 
 export function ScoreRing({ score, size = 56 }: { score: number; size?: number }) {
-  const r = (size - 6) / 2;
+  const stroke = size >= 56 ? 5 : 4;
+  const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} aria-label={`Kecocokan ${score}%`}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-accent-soft)" strokeWidth={6} />
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--color-brand-soft)" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="var(--color-accent)"
-          strokeWidth={6}
+          stroke="var(--color-brand)"
+          strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - score / 100)}
@@ -177,11 +285,11 @@ export function ScoreRing({ score, size = 56 }: { score: number; size?: number }
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
         {size >= 56 ? (
           <>
-            <span className="text-[15px] font-bold text-ink">{score}</span>
-            <span className="text-[9px] font-medium text-muted">% cocok</span>
+            <span className="text-[17px] font-bold text-brand">{score}</span>
+            <span className="mt-0.5 text-[9px] font-medium text-muted">% cocok</span>
           </>
         ) : (
-          <span className="text-[13px] font-bold text-ink">{score}%</span>
+          <span className="text-[13px] font-bold text-brand">{score}%</span>
         )}
       </div>
     </div>
@@ -206,10 +314,11 @@ export function ErrorNote({ children }: { children: ReactNode }) {
   );
 }
 
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+export function EmptyState({ title, body, action, art }: { title: string; body: string; action?: ReactNode; art?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center px-6 py-12 text-center">
-      <p className="text-base font-semibold text-ink">{title}</p>
+    <div className="flex flex-col items-center px-6 py-10 text-center">
+      {art}
+      <p className="mt-2 text-base font-bold text-brand">{title}</p>
       <p className="mt-1 text-sm text-muted">{body}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -219,7 +328,7 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
 export function Progress({ value, tone = "accent", label }: { value: number; tone?: "accent" | "brand" | "ok"; label?: string }) {
   const fills = { accent: "bg-accent", brand: "bg-brand", ok: "bg-ok" };
   return (
-    <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
+    <div className="h-2 overflow-hidden rounded-full bg-brand-soft" role="progressbar" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
       <div className={cx("h-full rounded-full transition-[width] duration-500", fills[tone])} style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
     </div>
   );
@@ -227,27 +336,31 @@ export function Progress({ value, tone = "accent", label }: { value: number; ton
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-2.5 flex items-center justify-between gap-3">
-      <h2 className="text-[15px] font-semibold text-ink">{children}</h2>
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="text-[17px] font-bold">{children}</h2>
       {action}
     </div>
   );
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-30 flex items-end bg-ink/40" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex items-end bg-brand-strong/40" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        className="pb-safe animate-rise mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface px-5 pt-5"
+        className="pb-safe animate-rise mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-surface px-5 pt-3"
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="-mr-2 rounded-full p-2 text-muted hover:bg-canvas">
-            <X size={20} />
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden />
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-bold">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
+          </div>
+          <button type="button" onClick={onClose} aria-label="Tutup" className="-mr-1 flex h-9 w-9 items-center justify-center rounded-full border border-line text-brand hover:bg-canvas">
+            <X size={18} />
           </button>
         </div>
         {children}

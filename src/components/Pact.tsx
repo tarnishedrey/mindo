@@ -49,7 +49,7 @@ export function PactEditor({
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-surface-2/60 p-3">
+    <div className="rounded-[18px] border border-line bg-surface-2 p-3.5">
       <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
         <Handshake size={16} className="text-accent" /> Study Pact
       </p>
@@ -63,7 +63,7 @@ export function PactEditor({
               aria-checked={on(r.id)}
               onClick={() => toggle(r)}
               className={cx(
-                "flex w-full items-start gap-2.5 rounded-xl border bg-surface p-2.5 text-left transition-colors",
+                "flex w-full items-start gap-2.5 rounded-[14px] border bg-surface p-3 text-left transition-colors",
                 on(r.id) ? "border-brand/40" : "border-line opacity-60",
               )}
             >
@@ -96,9 +96,9 @@ export function PactEditor({
           }}
           maxLength={80}
           placeholder="Tambah aturan sendiri"
-          className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
+          className="h-10 min-w-0 flex-1 rounded-[12px] border border-line bg-surface px-3 text-sm outline-none focus:border-brand"
         />
-        <button type="button" onClick={add} aria-label="Tambah aturan" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-brand hover:border-brand">
+        <button type="button" onClick={add} aria-label="Tambah aturan" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-line bg-surface text-brand hover:border-brand">
           <Plus size={18} />
         </button>
       </div>

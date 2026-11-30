@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowLeft, BookOpen, GraduationCap, Handshake, MapPin } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
+import { BookOpen, GraduationCap, Handshake, MapPin } from "lucide-react";
+import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PlainShell } from "@/components/AppShell";
+import { BackButton, PlainShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { ConnectButton } from "@/components/ConnectButton";
 import { HabitBars } from "@/components/HabitBars";
@@ -37,7 +37,7 @@ function Bar({ label, value, weight }: { label: string; value: number; weight: n
         </span>
       </div>
       <div className="mt-1.5 h-2 rounded-full bg-surface-2">
-        <div className="h-2 rounded-full bg-accent" style={{ width: `${value * 100}%` }} />
+        <div className="h-2 rounded-full bg-brand" style={{ width: `${value * 100}%` }} />
       </div>
     </div>
   );
@@ -45,7 +45,6 @@ function Bar({ label, value, weight }: { label: string; value: number; weight: n
 
 function ProfileView({ me }: { me: Profile }) {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
   const [other, setOther] = useState<Profile | null | undefined>(undefined);
   const conns = useConns(me.id);
 
@@ -72,38 +71,34 @@ function ProfileView({ me }: { me: Profile }) {
 
   return (
     <PlainShell>
-      <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur">
-        <button onClick={() => router.back()} className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface" aria-label="Kembali">
-          <ArrowLeft size={22} />
-        </button>
-        <p className="font-semibold">Profil</p>
+      <header className="flex items-center justify-between px-5 pt-5">
+        <BackButton />
+        {other.isSample && <Tag>Contoh</Tag>}
       </header>
 
-      <div className="flex-1 px-5 pb-32 pt-5">
-        <div className="flex items-center gap-4">
-          <Avatar name={other.fullName} size={64} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h1 className="text-xl font-bold leading-tight">{other.fullName}</h1>
-              {other.isSample && <Tag>Contoh</Tag>}
-            </div>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {other.quizAnswers && <Tag tone="brand">{personalityOf(toVector(other.quizAnswers)).name}</Tag>}
-              {theirMood && <Tag tone="accent">Mood: {moodLabel(theirMood)}</Tag>}
-            </div>
+      <div className="flex-1 px-5 pb-32 pt-2">
+        <section className="flex flex-col items-center text-center">
+          <div className="relative">
+            <Avatar name={other.fullName} size={96} />
+            {match && !isMe && (
+              <div className="absolute -bottom-2 -right-7 rounded-full bg-canvas p-0.5">
+                <ScoreRing score={match.score} size={46} />
+              </div>
+            )}
           </div>
-          {match && !isMe && <ScoreRing score={match.score} size={64} />}
-        </div>
-
-        <div className="mt-4 space-y-1.5 text-sm text-muted">
-          <p className="flex items-center gap-2">
-            <GraduationCap size={16} /> {other.studyProgram || "Mahasiswa"}, tahun ke-{other.year}
+          <h1 className="mt-4 text-2xl font-bold leading-tight">{other.fullName}</h1>
+          <p className="mt-1 flex items-center gap-1.5 text-sm text-ink">
+            <GraduationCap size={15} className="text-brand" /> {other.studyProgram || "Mahasiswa"} · tahun ke-{other.year}
           </p>
-          <p className="flex items-center gap-2">
-            <MapPin size={16} /> {other.university}, {other.city}
+          <p className="flex items-center gap-1.5 text-sm text-muted">
+            <MapPin size={15} className="text-brand" /> {other.university}, {other.city}
           </p>
-        </div>
-        {other.bio && <p className="mt-4 text-[15px] leading-relaxed text-ink">{other.bio}</p>}
+          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+            {other.quizAnswers && <Tag tone="brand">{personalityOf(toVector(other.quizAnswers)).name}</Tag>}
+            {theirMood && <Tag tone="accent">{moodLabel(theirMood)}</Tag>}
+          </div>
+          {other.bio && <p className="mt-4 text-[15px] leading-relaxed text-ink">{other.bio}</p>}
+        </section>
 
         {match && !isMe && (
           <Section title="Kenapa kalian cocok">
@@ -116,7 +111,7 @@ function ProfileView({ me }: { me: Profile }) {
                 <ul className="space-y-1 border-t border-line pt-3">
                   {match.reasons.map((r) => (
                     <li key={r} className="flex gap-2 text-[13px] text-muted">
-                      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
                       {r}
                     </li>
                   ))}

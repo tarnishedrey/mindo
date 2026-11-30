@@ -1,17 +1,18 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { Check, Flame, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
-import { Mondy } from "@/components/Mondy";
-import { StreakChip } from "@/components/PairCard";
-import { Avatar, Button, ButtonLink, Card, EmptyState, SectionTitle, Spinner, Tag } from "@/components/ui";
+import { MondyWave } from "@/components/Mondy";
+import { Avatar, Button, ButtonLink, EmptyState, SectionTitle, Spinner, Tag } from "@/components/ui";
 import { getRepo } from "@/lib/data";
 import { usePairs } from "@/lib/hooks";
 import { scoreMatch } from "@/lib/matching";
 import type { Connection, Profile } from "@/lib/types";
+
+const row = "flex items-center gap-3.5 rounded-[20px] bg-surface-2 px-4 py-3";
 
 function Connections({ me }: { me: Profile }) {
   const { pairs, conns, people, otherOf, loaded } = usePairs(me.id);
@@ -29,28 +30,32 @@ function Connections({ me }: { me: Profile }) {
     }
   }
 
-  const Person = ({ c, note }: { c: Connection; note?: string }) => {
+  const Person = ({ c }: { c: Connection }) => {
     const p = people[otherOf(c)];
     const score = p ? scoreMatch(me, p)?.score : undefined;
     return (
-      <Link href={`/profile/${otherOf(c)}`} className="flex min-w-0 flex-1 items-center gap-3">
+      <Link href={`/profile/${otherOf(c)}`} className="flex min-w-0 flex-1 items-center gap-3.5">
         <Avatar name={p?.fullName ?? "?"} size={44} />
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="truncate font-semibold">{p?.fullName ?? "Memuat…"}</p>
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            <span className="truncate font-semibold text-brand">{p?.fullName ?? "Memuat…"}</span>
             {p?.isSample && <Tag>Contoh</Tag>}
-          </div>
-          <p className="truncate text-xs text-muted">{note ?? `${p?.university ?? ""}${score !== undefined ? ` · ${score}% cocok` : ""}`}</p>
-        </div>
+          </span>
+          <span className="block truncate text-xs text-muted">
+            {p?.university}
+            {score !== undefined && ` · ${score}% cocok`}
+          </span>
+        </span>
       </Link>
     );
   };
 
   return (
-    <AppShell me={me.id} title="Chat" subtitle="Teman belajar dan ajakan">
+    <AppShell me={me.id} title="Chat" subtitle="Ayo mulai ngobrol dengan teman belajarmu!">
       {!loaded && <Spinner />}
       {loaded && connections.length === 0 && (
         <EmptyState
+          art={<MondyWave width={180} />}
           title="Belum ada teman belajar"
           body="Cari mahasiswa yang cocok, lalu kirim ajakan belajar."
           action={<ButtonLink href="/discover">Cari teman belajar</ButtonLink>}
@@ -60,63 +65,66 @@ function Connections({ me }: { me: Profile }) {
       {incoming.length > 0 && (
         <section className="mb-6">
           <SectionTitle>Ajakan masuk · {incoming.length}</SectionTitle>
-          <div className="space-y-2">
+          <ul className="space-y-2.5">
             {incoming.map((c) => (
-              <Card key={c.id} className="flex items-center gap-3 p-3">
+              <li key={c.id} className={row}>
                 <Person c={c} />
                 <div className="flex gap-1.5">
-                  <Button variant="danger" size="icon" aria-label="Tolak" disabled={busy === c.id} onClick={() => respond(c, false)}>
+                  <Button variant="danger" size="icon" className="rounded-full" aria-label="Tolak" disabled={busy === c.id} onClick={() => respond(c, false)}>
                     <X size={18} />
                   </Button>
-                  <Button size="icon" aria-label="Terima" disabled={busy === c.id} onClick={() => respond(c, true)}>
+                  <Button size="icon" className="rounded-full" aria-label="Terima" disabled={busy === c.id} onClick={() => respond(c, true)}>
                     <Check size={18} />
                   </Button>
                 </div>
-              </Card>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 
       {pairs.length > 0 && (
         <section className="mb-6">
           <SectionTitle>Teman belajar · {pairs.length}</SectionTitle>
-          <div className="space-y-2">
+          <ul className="space-y-2.5">
             {pairs.map((p) => (
-              <Link key={p.conn.id} href={`/chat/${p.conn.id}`} className="block">
-                <Card className="flex items-center gap-3 p-3">
+              <li key={p.conn.id}>
+                <Link href={`/chat/${p.conn.id}`} className={`${row} transition-colors hover:bg-brand-soft`}>
                   <Avatar name={p.other?.fullName ?? "?"} size={44} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate font-semibold">{p.other?.fullName ?? "Memuat…"}</p>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate font-semibold text-brand">{p.other?.fullName ?? "Memuat…"}</span>
+                      {p.stats.streak > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-accent-ink" aria-label={`Streak ${p.stats.streak} hari`}>
+                          <Flame size={13} className="fill-accent text-accent" />
+                          {p.stats.streak}
+                        </span>
+                      )}
                       {p.other?.isSample && <Tag>Contoh</Tag>}
-                    </div>
-                    <p className="truncate text-xs text-muted">
-                      {p.stats.meToday ? (p.stats.otherToday ? "Sudah check-in berdua hari ini" : "Menunggu check-in dia") : "Belum check-in hari ini"}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <Mondy face={p.stats.face} size={30} />
-                    <StreakChip streak={p.stats.streak} />
-                  </div>
-                </Card>
-              </Link>
+                    </span>
+                    <span className="block truncate text-xs text-muted">
+                      {p.stats.meToday ? (p.stats.otherToday ? "Sudah check-in berdua hari ini" : "Menunggu dia check-in") : "Belum check-in hari ini"}
+                    </span>
+                  </span>
+                  {!p.stats.meToday && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-label="Perlu check-in" />}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 
       {sent.length > 0 && (
         <section>
           <SectionTitle>Menunggu balasan · {sent.length}</SectionTitle>
-          <div className="space-y-2">
+          <ul className="space-y-2.5">
             {sent.map((c) => (
-              <Card key={c.id} className="flex items-center gap-3 p-3">
+              <li key={c.id} className={row}>
                 <Person c={c} />
                 <Tag>Terkirim</Tag>
-              </Card>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </AppShell>

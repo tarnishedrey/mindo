@@ -58,8 +58,8 @@ export function scoreMatch(me: Profile, other: Profile, today = todayKey()): Mat
   if (myMood && theirMood && mood !== null && mood >= 0.7)
     reasons.unshift(
       myMood === theirMood
-        ? `Mood hari ini sama: ${moodLabel(myMood).toLowerCase()}`
-        : `Mood hari ini saling melengkapi: ${moodLabel(myMood).toLowerCase()} & ${moodLabel(theirMood).toLowerCase()}`,
+        ? `Mood hari ini sama: ${moodLabel(myMood)}`
+        : `Mood hari ini saling melengkapi: ${moodLabel(myMood)} & ${moodLabel(theirMood)}`,
     );
 
   return {

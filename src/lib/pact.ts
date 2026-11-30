@@ -39,7 +39,7 @@ export function suggestPact(
       id: "quietBlocks",
       title: "Blok hening lebih panjang",
       detail: "2 × 40 menit belajar dalam hening, lalu 5 menit saling merangkum.",
-      reason: "Kalian sama-sama memilih mood fokus tenang hari ini",
+      reason: "Kalian sama-sama memilih Focus Mode hari ini",
       weight: 1.6,
     });
   } else if (opposite(a.suasana, b.suasana)) {

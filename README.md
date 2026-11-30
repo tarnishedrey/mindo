@@ -40,7 +40,7 @@ Buka http://localhost:3000. Tanpa pengaturan apa pun, aplikasi berjalan dalam **
 | `src/lib/*.test.ts` | Unit test (`npm test`) |
 | `src/lib/data/` | Akses data: `supabaseRepo.ts` (backend asli) dan `demoRepo.ts` (mode demo) |
 | `src/lib/sampleProfiles.json` | Data mahasiswa contoh (fiktif) |
-| `src/app/` | Halaman: `home`, `discover`, `connections`, `chat/[id]`, `mondy`, `me`, `onboarding`, `profile/[id]` |
+| `src/app/` | Halaman: `home`, `discover`, `mood` (teman satu mood), `connections`, `chat/[id]`, `mondy`, `me`, `onboarding`, `profile/[id]` |
 | `src/components/Mondy.tsx` | Gambar Mondy (4 ekspresi dan versi mengintip) |
 | `src/components/icons.tsx` | Ikon navigasi dan ikon mood dari desain Figma |
 | `supabase/schema.sql` | Skema lengkap untuk project baru: tabel, aturan keamanan (RLS), dan trigger mahasiswa contoh |
@@ -67,7 +67,7 @@ Kalau dua mahasiswa sama-sama memilih mood hari ini, skor akhirnya `85% × skor 
 
 Streak dihitung per pasangan: jumlah hari berturut-turut (sampai hari ini atau kemarin) ketika keduanya check-in. XP: +2 per check-in, +10 kalau keduanya check-in di hari yang sama, +5 kalau keduanya menjalankan pact. Level naik setiap 50 XP. Ekspresi Mondy: 0 hari netral, 1 hari mengedip, 2 hari senang, 3 hari atau lebih jatuh cinta.
 
-Mondy (4 ekspresi dan versi mengintip), logo, ikon mood, dan ikon navigasi mengikuti desain Figma tim. Mondy dan logo berupa SVG di `public/mondy/` dan `public/brand/`; ikon ada di `src/components/icons.tsx`.
+Tampilan mengikuti desain Figma tim (warna, Mondy, ikon mood, kartu, dan navigasi), dengan teks yang memenuhi kontras WCAG AA. Mondy dan logo berupa SVG di `public/mondy/` dan `public/brand/`; ikon ada di `src/components/icons.tsx`.
 
 ## Memasang backend Supabase
 

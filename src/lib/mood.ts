@@ -1,12 +1,14 @@
 import type { Mood, Profile } from "./types";
 
-export const moods: { key: Mood; label: string; hint: string }[] = [
-  { key: "fokus", label: "Fokus tenang", hint: "Belajar dalam hening" },
-  { key: "diskusi", label: "Diskusi aktif", hint: "Bahas sambil ngobrol" },
-  { key: "produktif", label: "Kejar target", hint: "Selesaikan tugas" },
-  { key: "santai", label: "Santai", hint: "Pelan-pelan saja" },
-  { key: "bantu", label: "Butuh penjelasan", hint: "Ada materi yang belum paham" },
+export const moods: { key: Mood; label: string; short: string; hint: string; tint: string }[] = [
+  { key: "fokus", label: "Focus Mode", short: "Focus", hint: "Belajar tenang tanpa gangguan", tint: "#fdecd6" },
+  { key: "diskusi", label: "Discussion Mode", short: "Discussion", hint: "Bahas materi sambil ngobrol", tint: "#fbe3d3" },
+  { key: "produktif", label: "Productivity Mode", short: "Productive", hint: "Tugas numpuk, ayo kebut bareng", tint: "#fcdfd1" },
+  { key: "santai", label: "Casual Learning", short: "Casual", hint: "Belajar santai, boleh sambil ngopi", tint: "#f6e7da" },
+  { key: "bantu", label: "Help Me Understand", short: "Help me", hint: "Ada materi yang belum dipahami", tint: "#f5dcd8" },
 ];
+
+export const moodOf = (m: Mood) => moods.find((x) => x.key === m)!;
 
 export const moodLabel = (m: Mood) => moods.find((x) => x.key === m)?.label ?? m;
 

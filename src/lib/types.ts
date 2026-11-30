@@ -36,6 +36,7 @@ export type StudySession = {
   mode: "online" | "offline";
   place: string;
   topic: string;
+  duration?: number;
   pact?: PactRule[];
 };
 

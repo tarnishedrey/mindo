@@ -1,19 +1,21 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowRight, Building2, Check, FileText, GraduationCap, Layers, MapPin, UserRound } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { BackButton, PlainShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
-import { PlainShell } from "@/components/AppShell";
 import { HabitBars } from "@/components/HabitBars";
+import { Logo } from "@/components/Logo";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
 import { TagInput } from "@/components/TagInput";
-import { Button, Card, ErrorNote, Field, Input, Spinner, Textarea, cx } from "@/components/ui";
+import { Button, Card, ErrorNote, Field, FieldBox, Spinner, Tag, Textarea, boxInput, cx } from "@/components/ui";
 import { getRepo, RepoError, type ProfileInput } from "@/lib/data";
 import { personalityOf, questions, scale, toVector } from "@/lib/quiz";
 
-type Step = "profile" | "schedule" | "quiz" | "result";
-const order: Step[] = ["profile", "schedule", "quiz", "result"];
+type Step = "profile" | "academic" | "schedule" | "quiz" | "result";
+const order: Step[] = ["profile", "academic", "schedule", "quiz", "result"];
+const setup: Step[] = ["profile", "academic", "schedule"];
 
 const campuses = [
   "Universitas Brawijaya",
@@ -41,6 +43,26 @@ const empty: ProfileInput = {
   availability: [],
   quizAnswers: null,
 };
+
+function Heading({ title, body }: { title: string; body: string }) {
+  return (
+    <>
+      <h1 className="text-[26px] font-bold leading-tight tracking-tight">{title}</h1>
+      <p className="mt-2 text-[15px] leading-snug text-muted">{body}</p>
+    </>
+  );
+}
+
+function Footer({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-auto space-y-3 pt-8">
+      {children}
+      <div className="flex justify-center pt-4">
+        <Logo size={24} />
+      </div>
+    </div>
+  );
+}
 
 function Onboarding() {
   const { user, profile, loading, refreshProfile } = useAuth();
@@ -104,6 +126,12 @@ function Onboarding() {
     if (!form.university.trim() || !form.city.trim()) return setError("Isi kampus dan kota.");
     setError("");
     if (editing) return void finishEdit(form);
+    setStep("academic");
+  }
+
+  function submitAcademic(e: FormEvent) {
+    e.preventDefault();
+    setError("");
     setStep("schedule");
   }
 
@@ -128,122 +156,151 @@ function Onboarding() {
     if (await save(complete)) setStep("result");
   }
 
-  const stepNo = order.indexOf(step);
   const back = () => {
     setError("");
     if (step === "quiz" && qIndex > 0) return setQIndex(qIndex - 1);
-    if (editing || stepNo === 0) return router.back();
-    setStep(order[stepNo - 1]);
+    if (editing || step === "profile") return router.back();
+    setStep(order[order.indexOf(step) - 1]);
   };
+
+  const quiz = step === "quiz";
+  const progress = quiz ? (qIndex + 1) / questions.length : (setup.indexOf(step) + 1) / setup.length;
+  const counter = quiz ? `${qIndex + 1} dari ${questions.length}` : `${setup.indexOf(step) + 1} dari ${setup.length}`;
+  const showBar = step !== "result" && !(editing && !quiz);
+
+  const profileFields = (
+    <div className="space-y-3">
+      <FieldBox icon={<UserRound size={22} />} label="Nama lengkap">
+        <input className={boxInput} value={form.fullName} onChange={(e) => set("fullName", e.target.value)} autoComplete="name" required placeholder="Reyhan Wafii" />
+      </FieldBox>
+      <FieldBox icon={<GraduationCap size={22} />} label="Kampus">
+        <input className={boxInput} list="universities" value={form.university} onChange={(e) => set("university", e.target.value)} placeholder="Universitas Brawijaya" required />
+      </FieldBox>
+      <datalist id="universities">
+        {campuses.map((u) => (
+          <option key={u} value={u} />
+        ))}
+      </datalist>
+      <FieldBox icon={<MapPin size={22} />} label="Kota kampus">
+        <input className={boxInput} value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="Malang" required />
+      </FieldBox>
+      <Field label="Tentang kamu (opsional)">
+        <Textarea value={form.bio} maxLength={280} onChange={(e) => set("bio", e.target.value)} placeholder="Contoh: Lagi berjuang di Kalkulus, suka bikin rangkuman." />
+      </Field>
+    </div>
+  );
+
+  const academicFields = (
+    <div className="space-y-3">
+      <FieldBox icon={<Building2 size={22} />} label="Fakultas">
+        <input className={boxInput} value={form.faculty} onChange={(e) => set("faculty", e.target.value)} placeholder="Fakultas Sains Teknologi dan Matematika" />
+      </FieldBox>
+      <FieldBox icon={<FileText size={22} />} label="Program studi">
+        <input className={boxInput} value={form.studyProgram} onChange={(e) => set("studyProgram", e.target.value)} placeholder="Sains Data" />
+      </FieldBox>
+      <FieldBox icon={<Layers size={22} />} label="Tahun ke-">
+        <input
+          className={boxInput}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={8}
+          value={form.year}
+          onChange={(e) => set("year", Math.min(8, Math.max(1, Number(e.target.value) || 1)))}
+        />
+      </FieldBox>
+      <Field label="Mata kuliah yang ingin dipelajari bareng">
+        <TagInput value={form.courses} onChange={(v) => set("courses", v)} />
+      </Field>
+    </div>
+  );
 
   return (
     <PlainShell>
       {step !== "result" && (
-        <header className="px-4 pt-4">
-          <div className="flex items-center gap-2">
-            <button onClick={back} className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface" aria-label="Kembali">
-              <ArrowLeft size={22} />
-            </button>
-            {!editing && (
-              <div className="flex flex-1 gap-1.5" aria-label={`Langkah ${stepNo + 1} dari 3`}>
-                {[0, 1, 2].map((i) => (
-                  <span key={i} className={cx("h-1.5 flex-1 rounded-full", i <= stepNo ? "bg-brand" : "bg-line")} />
-                ))}
+        <header className="flex items-center gap-3 px-5 pt-5">
+          <BackButton />
+          {showBar && (
+            <>
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-brand-soft" role="progressbar" aria-label={counter} aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${progress * 100}%` }} />
               </div>
-            )}
-          </div>
+              <span className="w-16 text-right text-xs font-semibold text-brand">{counter}</span>
+            </>
+          )}
         </header>
       )}
 
-      <div className="flex flex-1 flex-col px-6 pb-8 pt-4">
+      <div className="flex flex-1 flex-col px-6 pb-6 pt-6">
         {step === "profile" && (
           <form onSubmit={submitProfile} className="flex flex-1 flex-col">
-            <h1 className="text-2xl font-bold">Kenalan dulu</h1>
-            <p className="mt-1 text-sm text-muted">Profil ini yang dilihat calon teman belajarmu.</p>
-            <div className="mt-6 space-y-4">
-              <Field label="Nama lengkap">
-                <Input value={form.fullName} onChange={(e) => set("fullName", e.target.value)} autoComplete="name" required />
-              </Field>
-              <Field label="Kampus">
-                <Input list="universities" value={form.university} onChange={(e) => set("university", e.target.value)} placeholder="Universitas Brawijaya" required />
-                <datalist id="universities">
-                  {campuses.map((u) => (
-                    <option key={u} value={u} />
-                  ))}
-                </datalist>
-              </Field>
-              <Field label="Kota kampus" hint="Dipakai untuk menampilkan teman belajar di kotamu.">
-                <Input value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="Malang" required />
-              </Field>
-              <div className="grid grid-cols-[1fr_6.5rem] gap-3">
-                <Field label="Program studi">
-                  <Input value={form.studyProgram} onChange={(e) => set("studyProgram", e.target.value)} placeholder="Sains Data" />
-                </Field>
-                <Field label="Tahun ke-">
-                  <Input type="number" min={1} max={8} value={form.year} onChange={(e) => set("year", Math.min(8, Math.max(1, Number(e.target.value) || 1)))} />
-                </Field>
-              </div>
-              <Field label="Fakultas">
-                <Input value={form.faculty} onChange={(e) => set("faculty", e.target.value)} placeholder="Fakultas Sains Teknologi dan Matematika" />
-              </Field>
-              <Field label="Mata kuliah yang ingin dipelajari bareng">
-                <TagInput value={form.courses} onChange={(v) => set("courses", v)} />
-              </Field>
-              <Field label="Tentang kamu (opsional)">
-                <Textarea value={form.bio} maxLength={280} onChange={(e) => set("bio", e.target.value)} placeholder="Contoh: Lagi berjuang di Kalkulus, suka bikin rangkuman." />
-              </Field>
-            </div>
-            <div className="mt-8 space-y-3">
+            <Heading title={editing ? "Edit profil" : "Kenalan dulu"} body="Profil ini yang dilihat calon teman belajarmu." />
+            <div className="mt-6">{profileFields}</div>
+            {editing && <div className="mt-6">{academicFields}</div>}
+            <Footer>
               <ErrorNote>{error}</ErrorNote>
               <Button type="submit" block disabled={busy}>
-                {editing ? "Simpan" : "Lanjut"}
+                {editing ? "Simpan" : "Lanjut"} {!editing && <ArrowRight size={18} />}
               </Button>
-            </div>
+            </Footer>
+          </form>
+        )}
+
+        {step === "academic" && (
+          <form onSubmit={submitAcademic} className="flex flex-1 flex-col">
+            <Heading title="Info akademik" body="Membantu Mindo menemukan teman yang belajar materi yang sama." />
+            <div className="mt-6">{academicFields}</div>
+            <Footer>
+              <ErrorNote>{error}</ErrorNote>
+              <Button type="submit" block>
+                Lanjut <ArrowRight size={18} />
+              </Button>
+            </Footer>
           </form>
         )}
 
         {step === "schedule" && (
           <div className="flex flex-1 flex-col">
-            <h1 className="text-2xl font-bold">Kapan kamu biasanya luang?</h1>
-            <p className="mt-1 text-sm text-muted">Pilih semua waktu yang biasanya bisa dipakai belajar bareng.</p>
+            <Heading title="Kapan kamu biasanya luang?" body="Pilih semua waktu yang biasanya bisa dipakai belajar bareng." />
             <div className="mt-6">
               <ScheduleGrid value={form.availability} onChange={(v) => set("availability", v)} />
             </div>
             <p className="mt-3 text-xs text-muted">{form.availability.length} waktu dipilih</p>
-            <div className="mt-auto space-y-3 pt-8">
+            <Footer>
               <ErrorNote>{error}</ErrorNote>
               <Button block onClick={submitSchedule} disabled={busy}>
-                {editing ? "Simpan" : "Lanjut ke kuis"}
+                {editing ? "Simpan" : "Lanjut ke kuis"} {!editing && <ArrowRight size={18} />}
               </Button>
-            </div>
+            </Footer>
           </div>
         )}
 
         {step === "quiz" && (
-          <div key={qIndex} className="animate-rise flex flex-1 flex-col">
-            <p className="text-sm font-medium text-brand">
-              Kuis cara belajar · {qIndex + 1}/{questions.length}
-            </p>
-            <h1 className="mt-3 text-[22px] font-bold leading-snug">{questions[qIndex].text}</h1>
-            <div className="mt-8 space-y-2.5">
-              {scale.map((s) => (
-                <button
-                  key={s.value}
-                  disabled={busy}
-                  onClick={() => void answer(s.value)}
-                  className={cx(
-                    "flex min-h-14 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left text-[15px] font-medium transition-colors",
-                    answers[qIndex] === s.value ? "border-brand bg-brand-soft text-brand-strong" : "border-line bg-surface text-ink hover:border-brand",
-                  )}
-                >
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm text-muted">{s.value}</span>
-                  {s.label}
-                </button>
-              ))}
+          <div className="flex flex-1 flex-col">
+            <Heading title="Kuis cara belajar" body="Pilih jawaban yang paling menggambarkan dirimu saat belajar bareng." />
+            <div key={qIndex} className="animate-rise mt-6 border-t border-line pt-6">
+              <p className="text-center text-lg font-bold leading-snug text-brand">{questions[qIndex].text}</p>
+              <div className="mt-6 space-y-2.5" role="radiogroup" aria-label={`Pertanyaan ${qIndex + 1}`}>
+                {scale.map((s) => (
+                  <button
+                    key={s.value}
+                    role="radio"
+                    aria-checked={answers[qIndex] === s.value}
+                    disabled={busy}
+                    onClick={() => void answer(s.value)}
+                    className={cx(
+                      "flex min-h-[52px] w-full items-center justify-center rounded-[14px] border px-4 text-[15px] font-semibold transition-colors",
+                      answers[qIndex] === s.value ? "border-brand bg-brand text-white" : "border-brand/30 bg-surface text-brand hover:border-brand hover:bg-accent-soft",
+                    )}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="mt-6">
+            <Footer>
               <ErrorNote>{error}</ErrorNote>
-            </div>
+            </Footer>
           </div>
         )}
 
@@ -260,19 +317,24 @@ function Result({ answers, onDone, editing }: { answers: number[]; onDone: () =>
   const p = personalityOf(v);
   return (
     <div className="animate-rise flex flex-1 flex-col">
-      <p className="text-sm font-medium text-brand">Study personality kamu</p>
-      <h1 className="mt-2 text-[28px] font-bold leading-tight">{p.name}</h1>
-      <p className="mt-2 text-[15px] text-muted">{p.description}</p>
+      <div className="flex justify-end">
+        <Logo size={26} />
+      </div>
+      <div className="mt-6 flex flex-col items-center text-center">
+        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-accent-soft text-brand">
+          <Check size={44} strokeWidth={3} />
+        </div>
+        <h1 className="mt-5 text-[28px] font-bold">{editing ? "Kuis tersimpan!" : "Semua siap! 🎉"}</h1>
+        <p className="mt-2 text-[15px] text-muted">Study personality kamu:</p>
+        <Tag tone="brand">{p.name}</Tag>
+        <p className="mt-3 text-sm text-muted">{p.description}</p>
+      </div>
       <Card className="mt-6">
         <HabitBars mine={v} />
       </Card>
-      <p className="mt-4 text-xs text-muted">
-        Mindo mencocokkanmu dengan mahasiswa yang kebiasaannya mirip dan jadwal luangnya sama. Kuis bisa diulang kapan
-        saja dari halaman profil.
-      </p>
       <div className="mt-auto pt-8">
         <Button block onClick={onDone}>
-          {editing ? "Kembali ke profil" : "Lihat rekomendasi teman belajar"}
+          {editing ? "Kembali ke profil" : "Cari teman belajar"} {!editing && <ArrowRight size={18} />}
         </Button>
       </div>
     </div>
