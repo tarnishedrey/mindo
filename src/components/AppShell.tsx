@@ -1,18 +1,18 @@
 "use client";
 
-import { Compass, House, MessageCircle, PawPrint, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useConns } from "@/lib/hooks";
+import { ChatIcon, HomeIcon, MatchIcon, MondyIcon, ProfileIcon } from "./icons";
 import { cx } from "./ui";
 
 const nav = [
-  { href: "/home", label: "Beranda", icon: House, match: ["/home"] },
-  { href: "/discover", label: "Cari", icon: Compass, match: ["/discover", "/profile"] },
-  { href: "/connections", label: "Chat", icon: MessageCircle, match: ["/connections", "/chat"] },
-  { href: "/mondy", label: "Mondy", icon: PawPrint, match: ["/mondy"] },
-  { href: "/me", label: "Profil", icon: UserRound, match: ["/me"] },
+  { href: "/home", label: "Home", icon: HomeIcon, match: ["/home"] },
+  { href: "/discover", label: "Match", icon: MatchIcon, match: ["/discover", "/profile"] },
+  { href: "/connections", label: "Chat", icon: ChatIcon, match: ["/connections", "/chat"] },
+  { href: "/mondy", label: "Mondy", icon: MondyIcon, match: ["/mondy"] },
+  { href: "/me", label: "Profile", icon: ProfileIcon, match: ["/me"] },
 ];
 
 export function AppShell({
@@ -56,16 +56,14 @@ export function AppShell({
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "relative flex flex-col items-center gap-1 pt-2.5 text-[11px] font-medium",
-                    active ? "text-brand" : "text-faint hover:text-muted",
+                    "relative flex flex-col items-center gap-1 pb-1 pt-3 text-[11px]",
+                    active ? "font-bold text-brand" : "font-medium text-muted hover:text-brand",
                   )}
                 >
-                  <span className={cx("flex h-8 w-12 items-center justify-center rounded-full transition-colors", active && "bg-brand-soft")}>
-                    <Icon size={21} strokeWidth={active ? 2.4 : 2} />
-                  </span>
+                  <Icon size={24} active={active} />
                   {label}
                   {badge > 0 && (
-                    <span className="absolute left-1/2 top-1.5 ml-2.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                    <span className="absolute left-1/2 top-1.5 ml-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
                       {badge}
                     </span>
                   )}

@@ -1,20 +1,12 @@
 "use client";
 
-import { Coffee, HelpCircle, MessagesSquare, Target, Zap, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { getRepo, RepoError } from "@/lib/data";
 import { activeMood, moods, todayKey } from "@/lib/mood";
 import type { Mood, Profile } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
+import { MoodIcon } from "./icons";
 import { cx } from "./ui";
-
-export const moodIcons: Record<Mood, LucideIcon> = {
-  fokus: Target,
-  diskusi: MessagesSquare,
-  produktif: Zap,
-  santai: Coffee,
-  bantu: HelpCircle,
-};
 
 export function MoodPicker({ me }: { me: Profile }) {
   const { refreshProfile } = useAuth();
@@ -39,7 +31,6 @@ export function MoodPicker({ me }: { me: Profile }) {
     <div>
       <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Mood belajar hari ini">
         {moods.map(({ key, label }) => {
-          const Icon = moodIcons[key];
           const on = current === key;
           return (
             <button
@@ -50,12 +41,19 @@ export function MoodPicker({ me }: { me: Profile }) {
               disabled={busy !== null}
               onClick={() => void pick(key)}
               className={cx(
-                "flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-2xl border px-1 py-2 text-center text-[11px] font-medium leading-tight transition-colors",
-                on ? "border-brand bg-brand text-white" : "border-line bg-surface text-ink hover:border-brand",
+                "group flex flex-col items-center gap-1.5 text-center text-[11px] leading-tight transition-opacity",
+                on ? "font-bold text-brand" : "font-medium text-muted",
                 busy === key && "opacity-60",
               )}
             >
-              <Icon size={20} strokeWidth={on ? 2.4 : 2} className={on ? "text-white" : "text-accent"} />
+              <span
+                className={cx(
+                  "flex h-14 w-14 items-center justify-center rounded-2xl transition-colors",
+                  on ? "bg-brand text-white shadow-sm" : "bg-accent-soft text-brand group-hover:bg-brand-soft",
+                )}
+              >
+                <MoodIcon mood={key} size={28} />
+              </span>
               {label}
             </button>
           );
