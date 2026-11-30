@@ -99,7 +99,16 @@ const pact = [
   { id: "rapport", title: "Sesi pertama tatap muka", detail: "Ketemu langsung dulu supaya akrab, sesi berikutnya boleh online.", reason: "Nadia suka tatap muka, Juri suka online" },
 ];
 
-const msg = (sender, when, body, extra = {}) => ({ connection_id: conn.id, sender_id: sender, body, created_at: when, ...extra });
+const msg = (sender, when, body, extra = {}) => ({
+  connection_id: conn.id,
+  sender_id: sender,
+  body,
+  created_at: when,
+  kind: "text",
+  session: null,
+  meta: null,
+  ...extra,
+});
 const { data: first, error: firstError } = await sb
   .from("messages")
   .insert(
