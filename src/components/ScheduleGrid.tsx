@@ -23,7 +23,7 @@ export function ScheduleGrid({
     <div className="grid grid-cols-[3.25rem_repeat(3,1fr)] gap-1.5">
       <span />
       {parts.map((p) => (
-        <span key={p.key} className="pb-1 text-center text-xs font-semibold text-ink">
+        <span key={p.key} className="pb-1 text-center text-xs font-semibold text-brand">
           {p.label}
           <span className="block text-[10px] font-normal text-muted">{p.hint}</span>
         </span>
@@ -44,7 +44,7 @@ export function ScheduleGrid({
                 aria-pressed={on}
                 aria-label={`${d.long} ${p.label}`}
                 className={cx(
-                  "h-10 rounded-lg border text-xs font-semibold transition-colors",
+                  "h-10 rounded-[10px] border text-xs font-semibold transition-colors",
                   isShared
                     ? "border-accent bg-accent text-ink"
                     : on

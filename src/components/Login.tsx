@@ -1,6 +1,5 @@
 "use client";
 
-import { Handshake, PawPrint, Sparkles, UsersRound } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { isCampus } from "@/lib/campus";
@@ -9,15 +8,9 @@ import { PlainShell } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { DemoNotice } from "./DemoNotice";
 import { Logo } from "./Logo";
-import { MondyPeek } from "./Mondy";
+import { MondyWave } from "./Mondy";
 import { Button, ErrorNote, Field, Input, Spinner } from "./ui";
 
-const steps = [
-  { icon: Sparkles, title: "Isi kuis 3 menit", body: "10 pertanyaan tentang cara belajarmu bareng orang lain." },
-  { icon: UsersRound, title: "Temukan yang cocok", body: "Diurutkan dari kebiasaan, jadwal, dan mood hari ini." },
-  { icon: Handshake, title: "Belajar dengan Study Pact", body: "Aturan sesi yang disusun dari perbedaan kalian." },
-  { icon: PawPrint, title: "Rawat Mondy berdua", body: "Check-in setiap selesai belajar untuk menjaga streak." },
-];
 
 const demoJudge = { email: "juri@demo.mindo.test", password: "mindo-demo" };
 const demoPass = "mindo-demo-local";
@@ -100,36 +93,23 @@ export function Login() {
 
   return (
     <PlainShell>
-      <div className="flex flex-1 flex-col px-6 pb-8 pt-8">
-        <Logo />
+      <div className="relative flex flex-1 flex-col overflow-hidden px-6 pt-10">
+        <div className="flex justify-center">
+          <Logo size={40} />
+        </div>
 
-        <section className="mt-8">
-          <div className="mb-5 flex h-40 items-end justify-center overflow-hidden rounded-[28px] bg-surface-2">
-            <MondyPeek width={210} />
-          </div>
-          <h1 className="text-[28px] font-bold leading-tight text-ink">
-            Temukan teman belajar yang <span className="text-accent-ink">cara belajarnya cocok</span> denganmu.
+        <section className="mt-12">
+          <h1 className="text-[34px] font-bold leading-[1.1] tracking-tight">
+            Belajar lebih asyik,
+            <br />
+            bareng-bareng!
           </h1>
           <p className="mt-3 text-[15px] leading-relaxed text-muted">
-            Mindo mempertemukanmu dengan mahasiswa yang kebiasaan belajarnya sejalan, supaya belajar bareng terasa nyaman.
+            Gabung bareng Mondy untuk menemukan teman belajar yang cara belajarnya cocok, saling semangat, dan tumbuh bersama.
           </p>
         </section>
 
-        <ol className="mt-7 space-y-3.5">
-          {steps.map(({ icon: Icon, title, body }) => (
-            <li key={title} className="flex items-center gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
-                <Icon size={20} />
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-ink">{title}</p>
-                <p className="text-[13px] text-muted">{body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-
-        <div className="mt-auto space-y-3 pt-10">
+        <div className="mt-8 space-y-3">
           <ErrorNote>{error}</ErrorNote>
 
           {isDemo ? (
@@ -137,13 +117,13 @@ export function Login() {
               <Field label="Email kampus" hint="Mode demo: login Google disimulasikan, cukup isi email .ac.id.">
                 <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@student.ub.ac.id" />
               </Field>
-              <Button type="submit" variant="secondary" block disabled={busy}>
-                <GoogleIcon /> Masuk dengan akun kampus
+              <Button type="submit" block disabled={busy}>
+                Masuk dengan akun kampus
               </Button>
             </form>
           ) : (
             <>
-              <Button variant="secondary" block disabled={busy} onClick={google}>
+              <Button variant="secondary" block disabled={busy} onClick={google} className="border-line text-ink">
                 <GoogleIcon /> {busy ? "Mengalihkan ke Google…" : "Masuk dengan Google kampus"}
               </Button>
               <p className="text-center text-xs text-muted">Khusus akun Google kampus (email .ac.id).</p>
@@ -151,11 +131,15 @@ export function Login() {
           )}
 
           {judge && (
-            <Button variant="ghost" block onClick={judgeLogin} disabled={busy}>
+            <Button variant={isDemo ? "secondary" : "ghost"} block onClick={judgeLogin} disabled={busy}>
               Masuk sebagai juri (akun demo)
             </Button>
           )}
           <DemoNotice />
+        </div>
+
+        <div className="pointer-events-none -mb-2 mt-auto flex justify-center pt-8" aria-hidden>
+          <MondyWave width={280} />
         </div>
       </div>
     </PlainShell>

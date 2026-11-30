@@ -2,16 +2,17 @@
 
 import { MapPin, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { ConnectButton } from "@/components/ConnectButton";
 import { DemoNotice } from "@/components/DemoNotice";
-import { Avatar, Card, Chip, EmptyState, ErrorNote, ScoreRing, Spinner, Tag } from "@/components/ui";
+import { Avatar, Card, EmptyState, ErrorNote, ScoreRing, SearchField, Segmented, Spinner, Tag } from "@/components/ui";
 import { getRepo } from "@/lib/data";
-import { useConns } from "@/lib/hooks";
-import { rank, type Scope } from "@/lib/matching";
 import { firstName } from "@/lib/format";
+import { useConns } from "@/lib/hooks";
+import { normalize, rank, type Scope } from "@/lib/matching";
 import { activeMood, moodLabel } from "@/lib/mood";
 import { personalityOf, toVector } from "@/lib/quiz";
 import type { Profile } from "@/lib/types";
@@ -19,14 +20,20 @@ import type { Profile } from "@/lib/types";
 const scopes: { key: Scope; label: string }[] = [
   { key: "kampus", label: "Kampusku" },
   { key: "kota", label: "Kotaku" },
-  { key: "semua", label: "Semua kampus" },
+  { key: "semua", label: "Semua" },
 ];
 
+const matches = (p: Profile, q: string) =>
+  [p.fullName, p.university, p.studyProgram, p.city, ...p.courses].some((x) => normalize(x).includes(q));
+
 function Discover({ me }: { me: Profile }) {
+  const params = useSearchParams();
   const [others, setOthers] = useState<Profile[] | null>(null);
   const [error, setError] = useState("");
-  const [scope, setScope] = useState<Scope>("kota");
+  const [query, setQuery] = useState(params.get("q") ?? "");
+  const [scope, setScope] = useState<Scope>((params.get("scope") as Scope) || (params.get("q") ? "semua" : "kota"));
   const conns = useConns(me.id);
+  const mood = activeMood(me);
 
   useEffect(() => {
     getRepo()
@@ -35,99 +42,80 @@ function Discover({ me }: { me: Profile }) {
       .catch(() => setError("Daftar mahasiswa gagal dimuat. Periksa koneksi internetmu."));
   }, []);
 
-  const matches = useMemo(() => (others ? rank(me, others, scope) : []), [me, others, scope]);
-  const mood = activeMood(me);
+  const list = useMemo(() => {
+    if (!others) return [];
+    const q = normalize(query);
+    return rank(me, others, scope).filter((m) => !q || matches(m.profile, q));
+  }, [me, others, scope, query]);
+
+  const where = scope === "kampus" ? me.university : scope === "kota" ? `Kampus di ${me.city}` : "Seluruh Indonesia";
 
   return (
     <AppShell me={me.id} title="Cari teman belajar" subtitle={`Untuk ${firstName(me.fullName)} · ${personalityOf(toVector(me.quizAnswers!)).name}`}>
-      <Link
-        href="/home"
-        className="mb-4 flex items-center gap-2 rounded-2xl bg-surface-2 px-4 py-2.5 text-[13px] text-ink"
-      >
-        <Sparkles size={16} className="shrink-0 text-accent" />
-        <span className="flex-1">
-          {mood ? (
-            <>
-              Diurutkan juga dengan mood <strong>{moodLabel(mood).toLowerCase()}</strong> hari ini
-            </>
-          ) : (
-            "Pilih mood belajar hari ini supaya rekomendasi lebih pas"
-          )}
-        </span>
-        <span className="text-xs font-semibold text-brand">{mood ? "Ubah" : "Pilih"}</span>
-      </Link>
-      <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1" role="group" aria-label="Jangkauan">
-        {scopes.map((s) => (
-          <Chip key={s.key} active={scope === s.key} onClick={() => setScope(s.key)}>
-            {s.label}
-          </Chip>
-        ))}
+      <SearchField value={query} onChange={setQuery} placeholder="Cari nama, kampus, atau mata kuliah…" />
+      <div className="mt-4">
+        <Segmented label="Jangkauan" options={scopes} value={scope} onChange={setScope} />
       </div>
-      <p className="mt-3 flex items-center gap-1 text-xs text-muted">
-        <MapPin size={13} />
-        {scope === "kampus" ? me.university : scope === "kota" ? `Kampus di ${me.city}` : "Seluruh Indonesia"} · diurutkan dari yang paling cocok
+      <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+        <MapPin size={13} className="shrink-0" />
+        <span className="truncate">{where} · diurutkan dari yang paling cocok</span>
       </p>
+      {!mood && (
+        <Link href="/home" className="mt-3 flex items-center gap-2 rounded-[16px] bg-accent-soft px-4 py-2.5 text-[13px] text-brand">
+          <Sparkles size={16} className="shrink-0" />
+          <span className="flex-1">Pilih study mood hari ini supaya rekomendasi lebih pas</span>
+          <span className="text-xs font-bold">Pilih</span>
+        </Link>
+      )}
 
       <div className="mt-4 space-y-3">
         <ErrorNote>{error}</ErrorNote>
         {!others && !error && <Spinner label="Mencari teman belajar…" />}
-        {others && matches.length === 0 && (
+        {others && list.length === 0 && (
           <EmptyState
-            title="Belum ada yang cocok di sini"
-            body={scope === "semua" ? "Belum ada mahasiswa lain yang mengisi kuis." : "Coba perluas jangkauan pencarian."}
-            action={
-              scope !== "semua" && (
-                <Chip active onClick={() => setScope(scope === "kampus" ? "kota" : "semua")}>
-                  {scope === "kampus" ? "Lihat se-kota" : "Lihat semua kampus"}
-                </Chip>
-              )
-            }
+            title={query ? "Tidak ada yang cocok dengan pencarian" : "Belum ada yang cocok di sini"}
+            body={query ? "Coba kata kunci lain atau perluas jangkauan." : "Coba perluas jangkauan pencarian."}
           />
         )}
-        {matches.map((m) => {
+        {list.map((m) => {
           const p = m.profile;
+          const theirMood = activeMood(p);
           return (
             <Card key={p.id} className="animate-rise">
               <Link href={`/profile/${p.id}`} className="flex gap-3">
-                <Avatar name={p.fullName} />
+                <Avatar name={p.fullName} size={48} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <p className="truncate font-semibold text-ink">{p.fullName}</p>
+                    <p className="truncate font-bold text-brand">{p.fullName}</p>
                     {p.isSample && <Tag>Contoh</Tag>}
                   </div>
                   <p className="truncate text-xs text-muted">
                     {p.studyProgram || "Mahasiswa"} · {p.university}
                   </p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     <Tag tone="brand">{personalityOf(toVector(p.quizAnswers!)).name}</Tag>
-                    {activeMood(p) && <Tag tone="accent">{moodLabel(activeMood(p)!)}</Tag>}
+                    {theirMood && <Tag tone="accent">{moodLabel(theirMood)}</Tag>}
                   </div>
                 </div>
-                <ScoreRing score={m.score} />
+                <ScoreRing score={m.score} size={60} />
               </Link>
               {m.reasons.length > 0 && (
-                <ul className="mt-3 space-y-1 border-t border-line pt-3">
+                <ul className="mt-3 space-y-1.5 border-t border-line pt-3">
                   {m.reasons.slice(0, 2).map((r) => (
-                    <li key={r} className="flex gap-2 text-[13px] text-muted">
-                      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                    <li key={r} className="flex gap-2 text-[13px] text-ink">
+                      <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
                       {r}
                     </li>
                   ))}
                 </ul>
               )}
               <div className="mt-3 flex justify-end">
-                <ConnectButton
-                  compact
-                  otherId={p.id}
-                  state={conns.stateWith(p.id)}
-                  connection={conns.withUser(p.id)}
-                  onChange={conns.reload}
-                />
+                <ConnectButton compact otherId={p.id} state={conns.stateWith(p.id)} connection={conns.withUser(p.id)} onChange={conns.reload} />
               </div>
             </Card>
           );
         })}
-        {others && matches.length > 0 && (
+        {others && list.length > 0 && (
           <div className="pt-3">
             <DemoNotice />
           </div>
@@ -138,5 +126,9 @@ function Discover({ me }: { me: Profile }) {
 }
 
 export default function DiscoverPage() {
-  return <RequireProfile>{(me) => <Discover me={me} />}</RequireProfile>;
+  return (
+    <Suspense fallback={<Spinner />}>
+      <RequireProfile>{(me) => <Discover me={me} />}</RequireProfile>
+    </Suspense>
+  );
 }

@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, CalendarPlus, Check, CheckCircle2, Handshake, MapPin, Send, Video } from "lucide-react";
+import { CalendarDays, CalendarPlus, Check, CheckCircle2, Clock, Handshake, MapPin, Send, Video } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { PlainShell } from "@/components/AppShell";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { BackButton, PlainShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { Mondy } from "@/components/Mondy";
 import { PactEditor, PactRules } from "@/components/Pact";
@@ -12,7 +12,7 @@ import { StreakChip } from "@/components/PairCard";
 import { Avatar, Button, EmptyState, ErrorNote, Field, Input, Sheet, Spinner, Tag, cx } from "@/components/ui";
 import { getRepo, RepoError } from "@/lib/data";
 import type { MessageExtra } from "@/lib/data/repo";
-import { firstName, fmtDay, fmtTime } from "@/lib/format";
+import { dayOf, endTime, firstName, fmtDay, fmtTime } from "@/lib/format";
 import { useConns, useProfiles } from "@/lib/hooks";
 import { overlap } from "@/lib/matching";
 import { activeMood, todayKey } from "@/lib/mood";
@@ -21,6 +21,7 @@ import { agreedBy, currentSession, helpfulRules, pairStats } from "@/lib/streak"
 import type { Message, PactRule, Profile, StudySession } from "@/lib/types";
 
 const comfortScale = ["Tidak nyaman", "Kurang", "Biasa", "Nyaman", "Sangat nyaman"];
+const durations = [25, 50, 90];
 
 function SessionCard({
   msg,
@@ -38,7 +39,6 @@ function SessionCard({
   onCounter: () => void;
 }) {
   const s = msg.session!;
-  const mine = msg.senderId === me;
   const agreed = agreedBy(msg, msgs);
   const both = agreed.size >= 2;
   const [busy, setBusy] = useState(false);
@@ -54,34 +54,42 @@ function SessionCard({
   }
 
   return (
-    <div className={cx("w-[19rem] max-w-full rounded-3xl border p-4", mine ? "border-brand/25 bg-brand-soft" : "border-line bg-surface")}>
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-brand">Ajakan sesi belajar</p>
-      <p className="mt-1 font-semibold leading-snug text-ink">{s.topic}</p>
-      <p className="mt-1.5 text-sm text-ink">
-        {fmtDay(s.date)}, {s.time}
-      </p>
-      <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
-        {s.mode === "online" ? <Video size={14} /> : <MapPin size={14} />}
-        {s.mode === "online" ? "Online" : "Tatap muka"}
-        {s.place && ` · ${s.place}`}
-      </p>
+    <div className="w-[19rem] max-w-full rounded-[22px] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(63,38,20,0.06)]">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-accent-ink">Ajakan sesi belajar</p>
+      <p className="mt-1 text-[17px] font-bold leading-snug text-brand">{s.topic}</p>
+      <div className="mt-2 space-y-1 text-[13px] text-ink">
+        <p className="flex items-center gap-2">
+          <CalendarDays size={15} className="shrink-0 text-brand" />
+          {fmtDay(s.date)}, {s.time}
+          {s.duration ? `–${endTime(s.time, s.duration)}` : ""}
+        </p>
+        <p className="flex items-center gap-2">
+          {s.mode === "online" ? <Video size={15} className="shrink-0 text-brand" /> : <MapPin size={15} className="shrink-0 text-brand" />}
+          <span className="truncate">
+            {s.mode === "online" ? "Online" : "Tatap muka"}
+            {s.place && ` · ${s.place}`}
+          </span>
+        </p>
+      </div>
 
       {pact.length > 0 && (
-        <div className="mt-3 border-t border-line pt-3">
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink">
-            <Handshake size={14} className="text-accent" /> Study Pact
+        <div className="mt-3 rounded-[16px] bg-surface-2 p-3">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-brand">
+            <Handshake size={14} /> Study Pact
           </p>
           <PactRules rules={pact} compact />
         </div>
       )}
 
-      <div className="mt-3 border-t border-line pt-3">
+      <div className="mt-3">
         {both ? (
           <p className="flex items-center gap-1.5 text-xs font-semibold text-ok">
             <CheckCircle2 size={15} /> Disepakati kalian berdua
           </p>
         ) : agreed.has(me) ? (
-          <p className="text-xs text-muted">Menunggu {other} setuju</p>
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            <Clock size={14} /> Menunggu {other} setuju
+          </p>
         ) : (
           <div className="flex gap-2">
             <Button size="sm" className="flex-1" onClick={() => void agree()} disabled={busy}>
@@ -93,6 +101,15 @@ function SessionCard({
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function IconInput({ icon, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { icon: React.ReactNode }) {
+  return (
+    <div className="relative">
+      <Input {...props} className="pr-11" />
+      <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-brand">{icon}</span>
     </div>
   );
 }
@@ -112,7 +129,7 @@ function SessionSheet({
 }) {
   const tomorrow = new Date(Date.now() + 864e5);
   const [s, setS] = useState<StudySession>(
-    initial ?? { topic: "", date: todayKey(tomorrow), time: "19:00", mode: "offline", place: "", pact: suggested },
+    initial ?? { topic: "", date: todayKey(tomorrow), time: "19:00", duration: 50, mode: "offline", place: "", pact: suggested },
   );
   const [busy, setBusy] = useState(false);
   const set = <K extends keyof StudySession>(k: K, v: StudySession[K]) => setS((x) => ({ ...x, [k]: v }));
@@ -129,18 +146,41 @@ function SessionSheet({
   }
 
   return (
-    <Sheet title={initial ? "Ajukan versi lain" : "Ajak sesi belajar"} onClose={onClose}>
+    <Sheet title={initial ? "Ajukan versi lain" : "Ajak sesi belajar"} subtitle="Atur waktu, lalu belajar bareng." onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Materi">
           <Input required value={s.topic} onChange={(e) => set("topic", e.target.value)} placeholder="Contoh: Latihan soal limit Kalkulus" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Tanggal">
-            <Input type="date" required min={todayKey()} value={s.date} onChange={(e) => set("date", e.target.value)} />
+            <Input type="date" required min={todayKey()} value={s.date} onChange={(e) => set("date", e.target.value)} className="px-3" />
           </Field>
           <Field label="Jam">
-            <Input type="time" required value={s.time} onChange={(e) => set("time", e.target.value)} />
+            <Input type="time" required value={s.time} onChange={(e) => set("time", e.target.value)} className="px-3" />
           </Field>
+        </div>
+        <div>
+          <p className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-brand">
+            <Clock size={15} /> Durasi belajar
+          </p>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Durasi belajar">
+            {durations.map((d) => (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={s.duration === d}
+                onClick={() => set("duration", d)}
+                className={cx(
+                  "h-11 rounded-[14px] border text-sm font-semibold transition-colors",
+                  s.duration === d ? "border-brand bg-brand text-white" : "border-line bg-surface text-brand hover:border-brand",
+                )}
+              >
+                {d} menit
+              </button>
+            ))}
+          </div>
+          {s.duration && <p className="mt-1.5 text-xs text-muted">Sesi selesai pukul {endTime(s.time, s.duration)}</p>}
         </div>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mode">
           {(["offline", "online"] as const).map((m) => (
@@ -151,17 +191,18 @@ function SessionSheet({
               aria-checked={s.mode === m}
               onClick={() => set("mode", m)}
               className={cx(
-                "flex h-12 items-center justify-center gap-2 rounded-2xl border text-sm font-medium",
-                s.mode === m ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted",
+                "flex h-12 items-center justify-center gap-2 rounded-[14px] border text-sm font-semibold transition-colors",
+                s.mode === m ? "border-brand bg-accent-soft text-brand" : "border-line bg-surface text-muted hover:border-brand",
               )}
             >
-              {m === "online" ? <Video size={16} /> : <MapPin size={16} />}
+              {m === "online" ? <Video size={17} /> : <MapPin size={17} />}
               {m === "online" ? "Online" : "Tatap muka"}
             </button>
           ))}
         </div>
         <Field label={s.mode === "online" ? "Link meeting (opsional)" : "Tempat"}>
-          <Input
+          <IconInput
+            icon={s.mode === "online" ? <Video size={18} /> : <MapPin size={18} />}
             required={s.mode === "offline"}
             value={s.place}
             onChange={(e) => set("place", e.target.value)}
@@ -204,8 +245,8 @@ function CheckinSheet({
   }
 
   return (
-    <Sheet title="Check-in belajar hari ini" onClose={onClose}>
-      <p className="text-sm font-medium">Seberapa nyaman belajar bareng tadi?</p>
+    <Sheet title="Check-in belajar hari ini" subtitle="Jawabanmu membantu Mindo menyusun pact berikutnya." onClose={onClose}>
+      <p className="text-sm font-semibold text-brand">Seberapa nyaman belajar bareng tadi?</p>
       <div className="mt-2 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Kenyamanan">
         {comfortScale.map((label, i) => (
           <button
@@ -215,7 +256,7 @@ function CheckinSheet({
             aria-checked={comfort === i + 1}
             onClick={() => setComfort(i + 1)}
             className={cx(
-              "flex flex-col items-center gap-1 rounded-2xl border px-1 py-2.5 text-[11px] leading-tight",
+              "flex flex-col items-center gap-1 rounded-[14px] border px-1 py-2.5 text-[11px] leading-tight transition-colors",
               comfort === i + 1 ? "border-brand bg-brand text-white" : "border-line text-muted hover:border-brand",
             )}
           >
@@ -227,7 +268,7 @@ function CheckinSheet({
 
       {pact.length > 0 && (
         <>
-          <p className="mt-5 text-sm font-medium">Study Pact &ldquo;{session!.session!.topic}&rdquo; dijalankan?</p>
+          <p className="mt-5 text-sm font-semibold text-brand">Study Pact &ldquo;{session!.session!.topic}&rdquo; dijalankan?</p>
           <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Pact dijalankan">
             {(["ya", "sebagian", "tidak"] as const).map((v) => (
               <button
@@ -237,16 +278,16 @@ function CheckinSheet({
                 aria-checked={followed === v}
                 onClick={() => setFollowed(v)}
                 className={cx(
-                  "h-10 rounded-2xl border text-sm font-medium capitalize",
-                  followed === v ? "border-brand bg-brand-soft text-brand-strong" : "border-line text-muted",
+                  "h-11 rounded-[14px] border text-sm font-semibold capitalize transition-colors",
+                  followed === v ? "border-brand bg-accent-soft text-brand" : "border-line text-muted hover:border-brand",
                 )}
               >
                 {v}
               </button>
             ))}
           </div>
-          <p className="mt-5 text-sm font-medium">Aturan yang paling membantu</p>
-          <p className="text-xs text-muted">Boleh pilih lebih dari satu. Dipakai untuk menyusun pact berikutnya.</p>
+          <p className="mt-5 text-sm font-semibold text-brand">Aturan yang paling membantu</p>
+          <p className="text-xs text-muted">Boleh pilih lebih dari satu.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {pact.map((r) => {
               const on = helpful.includes(r.id);
@@ -257,8 +298,8 @@ function CheckinSheet({
                   aria-pressed={on}
                   onClick={() => setHelpful(on ? helpful.filter((x) => x !== r.id) : [...helpful, r.id])}
                   className={cx(
-                    "rounded-full border px-3 py-1.5 text-left text-xs font-medium",
-                    on ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-muted",
+                    "rounded-full border px-3 py-1.5 text-left text-xs font-semibold transition-colors",
+                    on ? "border-brand bg-brand text-white" : "border-line text-brand hover:border-brand",
                   )}
                 >
                   {r.title}
@@ -270,7 +311,7 @@ function CheckinSheet({
       )}
 
       <Button block className="mb-4 mt-6" disabled={!ready || busy} onClick={() => void submit()}>
-        <Check size={16} /> Check-in
+        <Check size={18} /> Check-in
       </Button>
     </Sheet>
   );
@@ -279,7 +320,7 @@ function CheckinSheet({
 function SystemLine({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex justify-center py-1">
-      <p className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1 text-xs text-muted">{children}</p>
+      <p className="inline-flex items-center gap-1.5 rounded-full bg-surface/80 px-3 py-1 text-xs text-muted">{children}</p>
     </div>
   );
 }
@@ -365,31 +406,29 @@ function Chat({ me }: { me: Profile }) {
   const who = (m: Message) => (m.senderId === me.id ? "Kamu" : otherName);
 
   return (
-    <PlainShell>
-      <header className="sticky top-0 z-10 border-b border-line bg-canvas/90 backdrop-blur">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-surface-2">
+      <header className="sticky top-0 z-10 border-b border-line bg-canvas/95 backdrop-blur">
         <div className="flex items-center gap-3 px-4 py-3">
-          <button onClick={() => router.push("/connections")} className="-ml-2 inline-flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-surface" aria-label="Kembali">
-            <ArrowLeft size={22} />
-          </button>
+          <BackButton href="/connections" />
           <Link href={`/profile/${otherId}`} className="flex min-w-0 flex-1 items-center gap-3">
-            <Avatar name={other?.fullName ?? "?"} size={38} />
+            <Avatar name={other?.fullName ?? "?"} size={42} />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <p className="truncate font-semibold">{other?.fullName ?? "…"}</p>
+                <p className="truncate font-bold text-brand">{other?.fullName ?? "…"}</p>
                 {other?.isSample && <Tag>Contoh</Tag>}
               </div>
               <p className="truncate text-xs text-muted">{other?.university}</p>
             </div>
           </Link>
         </div>
-        <div className="flex items-center gap-3 border-t border-line bg-surface/70 px-4 py-2">
+        <div className="flex items-center gap-3 border-t border-line px-4 py-2">
           <Link href="/mondy" className="flex min-w-0 flex-1 items-center gap-2" aria-label="Lihat Mondy">
-            <Mondy face={stats.face} size={32} />
+            <Mondy face={stats.face} size={30} />
             <StreakChip streak={stats.streak} />
-            <span className="truncate text-xs font-semibold text-brand">Level {stats.level}</span>
+            <span className="truncate text-xs font-bold text-brand">Level {stats.level}</span>
           </Link>
           {stats.meToday ? (
-            <span className={cx("inline-flex items-center gap-1 text-xs font-medium", stats.otherToday ? "text-ok" : "text-muted")}>
+            <span className={cx("inline-flex items-center gap-1 text-xs font-semibold", stats.otherToday ? "text-ok" : "text-muted")}>
               <Check size={14} /> {stats.otherToday ? "Streak hari ini aman" : `Menunggu ${otherName}`}
             </span>
           ) : (
@@ -405,20 +444,28 @@ function Chat({ me }: { me: Profile }) {
         {messages?.length === 0 && (
           <p className="py-10 text-center text-sm text-muted">Kalian sudah terhubung. Sapa dulu, lalu ajak sesi belajar pertama!</p>
         )}
-        {msgs.map((m) => {
-          if (m.kind === "agree") return <SystemLine key={m.id}><Handshake size={13} /> {who(m)} setuju dengan Study Pact</SystemLine>;
-          if (m.kind === "checkin")
-            return (
-              <SystemLine key={m.id}>
+        {msgs.map((m, i) => {
+          const day = dayOf(m.createdAt);
+          const divider = i === 0 || dayOf(msgs[i - 1].createdAt) !== day;
+          const mine = m.senderId === me.id;
+          let body;
+          if (m.kind === "agree")
+            body = (
+              <SystemLine>
+                <Handshake size={13} /> {who(m)} setuju dengan Study Pact
+              </SystemLine>
+            );
+          else if (m.kind === "checkin")
+            body = (
+              <SystemLine>
                 <CheckCircle2 size={13} className="text-ok" />
                 {who(m)} check-in · nyaman {m.meta?.comfort ?? "-"}/5
                 {m.meta?.followed !== undefined && (m.meta.followed ? " · pact dijalankan" : " · pact belum dijalankan")}
               </SystemLine>
             );
-          const mine = m.senderId === me.id;
-          return (
-            <div key={m.id} className={cx("flex flex-col", mine ? "items-end" : "items-start")}>
-              {m.kind === "session" && m.session ? (
+          else if (m.kind === "session" && m.session)
+            body = (
+              <div className={cx("flex flex-col", mine ? "items-end" : "items-start")}>
                 <SessionCard
                   msg={m}
                   msgs={msgs}
@@ -427,24 +474,38 @@ function Chat({ me }: { me: Profile }) {
                   onAgree={() => send("Setuju dengan Study Pact", { kind: "agree", meta: { ref: m.id } })}
                   onCounter={() => setSheet({ initial: { ...m.session!, pact: m.session!.pact ?? [] } })}
                 />
-              ) : (
-                <p
+                <span className="mt-1 px-1 text-[11px] text-muted">{fmtTime(m.createdAt)}</span>
+              </div>
+            );
+          else
+            body = (
+              <div className={cx("flex", mine ? "justify-end" : "justify-start")}>
+                <div
                   className={cx(
-                    "max-w-[80%] whitespace-pre-wrap break-words rounded-3xl px-4 py-2.5 text-[15px]",
-                    mine ? "rounded-br-lg bg-brand text-white" : "rounded-bl-lg border border-line bg-surface text-ink",
+                    "max-w-[80%] rounded-[20px] px-4 py-2.5",
+                    mine ? "rounded-br-md bg-brand text-white" : "rounded-bl-md bg-surface text-ink shadow-[0_1px_2px_rgba(63,38,20,0.06)]",
                   )}
                 >
-                  {m.body}
-                </p>
+                  <p className="whitespace-pre-wrap break-words text-[15px] leading-snug">{m.body}</p>
+                  <p className={cx("mt-0.5 text-right text-[10px]", mine ? "text-white/70" : "text-muted")}>{fmtTime(m.createdAt)}</p>
+                </div>
+              </div>
+            );
+          return (
+            <Fragment key={m.id}>
+              {divider && (
+                <div className="flex justify-center py-2">
+                  <span className="rounded-full bg-brand-soft px-3.5 py-1 text-xs font-semibold text-brand">{fmtDay(day)}</span>
+                </div>
               )}
-              <span className="mt-0.5 px-1 text-[11px] text-faint">{fmtTime(m.createdAt)}</span>
-            </div>
+              {body}
+            </Fragment>
           );
         })}
         <div ref={endRef} />
       </div>
 
-      <div className="pb-safe fixed inset-x-0 bottom-0 border-t border-line bg-surface/95 px-3 pt-3 backdrop-blur">
+      <div className="pb-safe fixed inset-x-0 bottom-0 border-t border-line bg-canvas/95 px-3 pt-3 backdrop-blur">
         <div className="mx-auto max-w-md">
           {error && (
             <div className="mb-2">
@@ -456,7 +517,7 @@ function Chat({ me }: { me: Profile }) {
               type="button"
               onClick={() => setSheet({})}
               aria-label="Ajak sesi belajar"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink hover:bg-accent hover:text-white"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-brand hover:bg-brand-soft"
             >
               <CalendarPlus size={20} />
             </button>
@@ -464,10 +525,11 @@ function Chat({ me }: { me: Profile }) {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Tulis pesan…"
+              aria-label="Tulis pesan"
               maxLength={2000}
-              className="h-11 min-w-0 flex-1 rounded-full border border-line bg-canvas px-4 text-[15px] outline-none focus:border-brand"
+              className="h-11 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-[15px] outline-none focus:border-brand"
             />
-            <button type="submit" disabled={!text.trim()} aria-label="Kirim" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white disabled:bg-brand/40">
+            <button type="submit" disabled={!text.trim()} aria-label="Kirim" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white disabled:bg-brand/30">
               <Send size={18} />
             </button>
           </form>
@@ -495,7 +557,7 @@ function Chat({ me }: { me: Profile }) {
           }
         />
       )}
-    </PlainShell>
+    </div>
   );
 }
 

@@ -13,3 +13,11 @@ export function fmtDay(day: string, today = todayKey()): string {
 }
 
 export const fmtToday = () => new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+
+export function endTime(time: string, minutes: number): string {
+  const [h, m] = time.split(":").map(Number);
+  const total = (h * 60 + m + minutes) % (24 * 60);
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+export const dayOf = (iso: string) => todayKey(new Date(iso));

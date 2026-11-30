@@ -1,11 +1,12 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useState } from "react";
 import { getRepo, RepoError } from "@/lib/data";
 import { activeMood, moods, todayKey } from "@/lib/mood";
 import type { Mood, Profile } from "@/lib/types";
 import { useAuth } from "./AuthProvider";
-import { MoodIcon } from "./icons";
+import { MoodMondy } from "./Mondy";
 import { cx } from "./ui";
 
 export function MoodPicker({ me }: { me: Profile }) {
@@ -29,8 +30,8 @@ export function MoodPicker({ me }: { me: Profile }) {
 
   return (
     <div>
-      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Mood belajar hari ini">
-        {moods.map(({ key, label }) => {
+      <div className="grid grid-cols-5 gap-2 pt-1" role="radiogroup" aria-label="Study mood hari ini">
+        {moods.map(({ key, label, short }) => {
           const on = current === key;
           return (
             <button
@@ -38,23 +39,22 @@ export function MoodPicker({ me }: { me: Profile }) {
               type="button"
               role="radio"
               aria-checked={on}
+              aria-label={label}
               disabled={busy !== null}
               onClick={() => void pick(key)}
               className={cx(
-                "group flex flex-col items-center gap-1.5 text-center text-[11px] leading-tight transition-opacity",
-                on ? "font-bold text-brand" : "font-medium text-muted",
+                "relative flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 transition-all",
+                on ? "bg-brand-soft ring-2 ring-brand" : "bg-accent-soft hover:ring-1 hover:ring-brand/40",
                 busy === key && "opacity-60",
               )}
             >
-              <span
-                className={cx(
-                  "flex h-14 w-14 items-center justify-center rounded-2xl transition-colors",
-                  on ? "bg-brand text-white shadow-sm" : "bg-accent-soft text-brand group-hover:bg-brand-soft",
-                )}
-              >
-                <MoodIcon mood={key} size={28} />
-              </span>
-              {label}
+              {on && (
+                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              )}
+              <MoodMondy mood={key} size={40} />
+              <span className="text-[10px] font-bold leading-tight text-brand">{short}</span>
             </button>
           );
         })}

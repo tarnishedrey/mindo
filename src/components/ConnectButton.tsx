@@ -43,7 +43,7 @@ export function ConnectButton({
     control = (
       <Link
         href={`/chat/${connection.id}`}
-        className={cx("inline-flex items-center justify-center gap-2 rounded-xl bg-ok font-semibold text-white", compact ? "h-10 px-4 text-[13px]" : "h-12 w-full px-5 text-sm")}
+        className={cx("inline-flex items-center justify-center gap-2 bg-brand font-semibold text-white hover:bg-brand-strong", compact ? "h-9 rounded-full px-4 text-[13px]" : "h-12 w-full rounded-[14px] px-5 text-[15px]")}
       >
         <MessageCircle size={16} /> Chat
       </Link>
