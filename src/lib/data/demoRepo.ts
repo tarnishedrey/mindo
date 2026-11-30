@@ -1,11 +1,14 @@
-import { rank } from "../matching";
+import { rank, overlap } from "../matching";
+import { todayKey } from "../mood";
+import { suggestPact } from "../pact";
 import samples from "../sampleProfiles.json";
-import type { AuthUser, Connection, Message, Profile, StudySession } from "../types";
-import { RepoError, type ProfileInput, type Repo } from "./repo";
+import { currentSession, shiftDay } from "../streak";
+import type { AuthUser, Connection, Message, MessageKind, Mood, Profile } from "../types";
+import { activityKinds, RepoError, type MessageExtra, type ProfileInput, type Repo } from "./repo";
 
 type DemoUser = { id: string; email: string; password: string };
 type Store = {
-  version: 1;
+  version: 2;
   users: DemoUser[];
   sessionUserId: string | null;
   profiles: Profile[];
@@ -13,19 +16,22 @@ type Store = {
   messages: Message[];
 };
 
-const storeKey = "mindo-demo-v1";
+const storeKey = "mindo-demo-v2";
 const replyDelay = 1200;
+const judgeEmail = "juri@demo.mindo.test";
+const judgePartner = "sample01";
 
 const now = () => new Date().toISOString();
 const uid = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+const at = (day: string, time: string) => new Date(`${day}T${time}:00`).toISOString();
 
 function freshStore(): Store {
   const created = new Date(Date.now() - 7 * 864e5).toISOString();
   return {
-    version: 1,
+    version: 2,
     users: [],
     sessionUserId: null,
     profiles: samples.map((s) => ({
@@ -40,6 +46,8 @@ function freshStore(): Store {
       courses: s.courses,
       availability: s.availability,
       quizAnswers: s.quizAnswers,
+      mood: s.mood as Mood,
+      moodDate: null,
       isSample: true,
       createdAt: created,
     })),
@@ -66,7 +74,7 @@ export class DemoRepo implements Repo {
       const raw = localStorage.getItem(storeKey);
       if (raw) {
         const parsed = JSON.parse(raw) as Store;
-        if (parsed.version === 1) return parsed;
+        if (parsed.version === 2) return parsed;
       }
     } catch {
     }
@@ -151,12 +159,31 @@ export class DemoRepo implements Repo {
     const s = this.load();
     const id = this.me(s);
     const existing = s.profiles.find((p) => p.id === id);
-    const profile: Profile = { ...input, id, isSample: false, createdAt: existing?.createdAt ?? now() };
+    const profile: Profile = {
+      ...input,
+      id,
+      mood: existing?.mood ?? null,
+      moodDate: existing?.moodDate ?? null,
+      isSample: false,
+      createdAt: existing?.createdAt ?? now(),
+    };
     s.profiles = existing ? s.profiles.map((p) => (p.id === id ? profile : p)) : [...s.profiles, profile];
     const firstQuiz = !existing?.quizAnswers && !!profile.quizAnswers;
+    if (firstQuiz && s.users.find((u) => u.id === id)?.email === judgeEmail) this.seedHistory(s, profile);
     this.save(s);
     if (firstQuiz) this.sendWelcome(id);
     return profile;
+  }
+
+  async saveMood(mood: Mood | null, day: string) {
+    const s = this.load();
+    const id = this.me(s);
+    const p = s.profiles.find((x) => x.id === id);
+    if (!p) throw new RepoError("Lengkapi profil dulu.");
+    p.mood = mood;
+    p.moodDate = mood ? day : null;
+    this.save(s);
+    return p;
   }
 
   async getProfile(id: string) {
@@ -214,7 +241,18 @@ export class DemoRepo implements Repo {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
-  async sendMsg(connectionId: string, body: string, session?: StudySession) {
+  async listActivity() {
+    const s = this.load();
+    const me = this.me(s);
+    const mine = new Set(
+      s.connections.filter((c) => c.status === "accepted" && [c.requesterId, c.addresseeId].includes(me)).map((c) => c.id),
+    );
+    return s.messages
+      .filter((m) => mine.has(m.connectionId) && activityKinds.includes(m.kind))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async sendMsg(connectionId: string, body: string, extra: MessageExtra = {}) {
     const s = this.load();
     const me = this.me(s);
     const c = s.connections.find((x) => x.id === connectionId);
@@ -225,15 +263,16 @@ export class DemoRepo implements Repo {
       connectionId,
       senderId: me,
       body,
-      kind: session ? "session" : "text",
-      session: session ?? null,
+      kind: extra.kind ?? (extra.session ? "session" : "text"),
+      session: extra.session ?? null,
+      meta: extra.meta ?? null,
       createdAt: now(),
     };
     s.messages.push(msg);
     this.save(s);
     this.emitMsg(msg);
     const other = c.requesterId === me ? c.addresseeId : c.requesterId;
-    if (s.profiles.find((p) => p.id === other)?.isSample) this.autoReply(connectionId, other, !!session);
+    if (s.profiles.find((p) => p.id === other)?.isSample) this.autoReply(msg, other);
     return msg;
   }
 
@@ -245,9 +284,9 @@ export class DemoRepo implements Repo {
     };
   }
 
-  private pushMsg(connectionId: string, senderId: string, body: string) {
+  private pushMsg(connectionId: string, senderId: string, body: string, kind: MessageKind = "text", meta: Message["meta"] = null) {
     const s = this.load();
-    const msg: Message = { id: uid(), connectionId, senderId, body, kind: "text", session: null, createdAt: now() };
+    const msg: Message = { id: uid(), connectionId, senderId, body, kind, session: null, meta, createdAt: now() };
     s.messages.push(msg);
     this.save(s);
     this.emitMsg(msg);
@@ -266,13 +305,30 @@ export class DemoRepo implements Repo {
     }, replyDelay);
   }
 
-  private autoReply(connectionId: string, sampleId: string, wasSession: boolean) {
+  private autoReply(msg: Message, sampleId: string) {
+    if (msg.kind === "agree") return;
     setTimeout(() => {
-      const count = this.load().messages.filter((m) => m.connectionId === connectionId).length;
-      const body = wasSession
-        ? "Jadwalnya cocok, aku ikut! Sampai ketemu nanti 👍"
-        : replies[count % replies.length];
-      this.pushMsg(connectionId, sampleId, body);
+      const id = msg.connectionId;
+      if (msg.kind === "session") {
+        this.pushMsg(id, sampleId, "Setuju dengan Study Pact", "agree", { ref: msg.id });
+        this.pushMsg(id, sampleId, "Jadwalnya cocok, aku ikut! Pact-nya juga oke 👍");
+        return;
+      }
+      if (msg.kind === "checkin") {
+        const all = this.load().messages.filter((m) => m.connectionId === id);
+        const pact = currentSession(all, msg.meta?.day)?.session?.pact ?? [];
+        this.pushMsg(id, sampleId, "Check-in", "checkin", {
+          day: msg.meta?.day,
+          ref: msg.meta?.ref,
+          comfort: 4,
+          followed: msg.meta?.followed ?? true,
+          helpful: pact.slice(0, 1).map((r) => r.id),
+        });
+        this.pushMsg(id, sampleId, "Aku juga sudah check-in. Streak kita aman! 🔥");
+        return;
+      }
+      const count = this.load().messages.filter((m) => m.connectionId === id && m.kind === "text").length;
+      this.pushMsg(id, sampleId, replies[count % replies.length]);
     }, replyDelay);
   }
 
@@ -290,6 +346,48 @@ export class DemoRepo implements Repo {
       this.save(s);
       this.emitConns();
     }, 4000);
+  }
+
+  private seedHistory(s: Store, me: Profile) {
+    const partner = s.profiles.find((p) => p.id === judgePartner);
+    if (!partner?.quizAnswers || !me.quizAnswers) return;
+    const today = todayKey();
+    const day = (n: number) => shiftDay(today, n);
+    const connId = uid();
+    const shared = overlap(me.availability, partner.availability);
+    const pact = suggestPact(
+      { name: me.fullName, answers: me.quizAnswers, mood: null },
+      { name: partner.fullName, answers: partner.quizAnswers, mood: null },
+      shared,
+    );
+    const helpful = pact.slice(0, 1).map((r) => r.id);
+    const msg = (senderId: string, when: string, body: string, extra: Partial<Message> = {}): Message => ({
+      id: uid(), connectionId: connId, senderId, body, kind: "text", session: null, meta: null, createdAt: when, ...extra,
+    });
+    const first = msg(me.id, at(day(-3), "19:05"), "Ajakan sesi belajar: Latihan soal limit Kalkulus", {
+      kind: "session",
+      session: { topic: "Latihan soal limit Kalkulus", date: day(-2), time: "19:00", mode: "offline", place: "Perpustakaan pusat lt. 2", pact },
+    });
+    const next = msg(partner.id, at(day(-1), "21:10"), "Ajakan sesi belajar: Turunan dan aplikasinya", {
+      kind: "session",
+      session: { topic: "Turunan dan aplikasinya", date: day(1), time: "19:00", mode: "online", place: "meet.google.com/mindo-demo", pact },
+    });
+    const checkin = (who: string, d: number, time: string) =>
+      msg(who, at(day(d), time), "Check-in", { kind: "checkin", meta: { day: day(d), ref: first.id, comfort: 4, followed: true, helpful } });
+
+    s.connections.push({ id: connId, requesterId: me.id, addresseeId: partner.id, status: "accepted", createdAt: at(day(-4), "20:00") });
+    s.messages.push(
+      msg(partner.id, at(day(-4), "20:01"), "Hai! Nadia di sini. Makasih udah ngajak, ayo belajar bareng!"),
+      first,
+      msg(partner.id, at(day(-3), "19:06"), "Setuju dengan Study Pact", { kind: "agree", meta: { ref: first.id } }),
+      checkin(me.id, -2, "21:00"),
+      checkin(partner.id, -2, "21:02"),
+      msg(partner.id, at(day(-2), "21:03"), "Seru! Pact-nya bikin sesi kita lebih teratur 😄"),
+      checkin(partner.id, -1, "20:40"),
+      checkin(me.id, -1, "20:45"),
+      next,
+      msg(partner.id, at(day(-1), "21:11"), "Besok lanjut online ya, cek pact-nya dulu 🙏"),
+    );
   }
 }
 

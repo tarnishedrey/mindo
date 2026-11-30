@@ -14,7 +14,9 @@ create table public.profiles (
   bio text not null default '' check (char_length(bio) <= 280),
   courses text[] not null default '{}',
   availability text[] not null default '{}',
-  quiz_answers smallint[] check (quiz_answers is null or array_length(quiz_answers, 1) = 8),
+  quiz_answers smallint[] check (quiz_answers is null or array_length(quiz_answers, 1) in (8, 10)),
+  mood text check (mood in ('fokus', 'diskusi', 'produktif', 'santai', 'bantu')),
+  mood_date date,
   is_sample boolean not null default false,
   created_at timestamptz not null default now()
 );
@@ -64,12 +66,14 @@ create table public.messages (
   connection_id uuid not null references public.connections (id) on delete cascade,
   sender_id uuid not null references public.profiles (id) on delete cascade,
   body text not null default '' check (char_length(body) <= 2000),
-  kind text not null default 'text' check (kind in ('text', 'session')),
+  kind text not null default 'text' check (kind in ('text', 'session', 'agree', 'checkin')),
   session jsonb,
+  meta jsonb,
   created_at timestamptz not null default now()
 );
 
 create index messages_connection_idx on public.messages (connection_id, created_at);
+create index messages_kind_idx on public.messages (kind, connection_id);
 
 alter table public.messages enable row level security;
 
@@ -97,6 +101,9 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare
   sample_name text;
 begin
+  if auth.role() = 'service_role' then
+    return new;
+  end if;
   select split_part(full_name, ' ', 1) into sample_name
   from profiles where id = new.addressee_id and is_sample;
   if sample_name is null then
@@ -124,7 +131,12 @@ declare
     'Sip, kabari aja kalau mau mulai.'
   ];
   n int;
+  pact jsonb;
 begin
+  if auth.role() = 'service_role' or new.kind = 'agree' then
+    return new;
+  end if;
+
   select case when c.requester_id = new.sender_id then c.addressee_id else c.requester_id end
     into other
   from connections c where c.id = new.connection_id;
@@ -134,11 +146,34 @@ begin
     return new;
   end if;
 
-  select count(*) into n from messages where connection_id = new.connection_id;
+  if new.kind = 'session' then
+    insert into messages (connection_id, sender_id, body, kind, meta)
+    values (new.connection_id, other, 'Setuju dengan Study Pact', 'agree', jsonb_build_object('ref', new.id));
+    insert into messages (connection_id, sender_id, body)
+    values (new.connection_id, other, 'Jadwalnya cocok, aku ikut! Pact-nya juga oke 👍');
+    return new;
+  end if;
+
+  if new.kind = 'checkin' then
+    select m.session -> 'pact' into pact
+    from messages m where m.id = nullif(new.meta ->> 'ref', '')::uuid;
+    insert into messages (connection_id, sender_id, body, kind, meta)
+    values (new.connection_id, other, 'Check-in', 'checkin', jsonb_build_object(
+      'day', new.meta ->> 'day',
+      'ref', new.meta -> 'ref',
+      'comfort', 4,
+      'followed', coalesce((new.meta ->> 'followed')::boolean, true),
+      'helpful', case when jsonb_typeof(pact) = 'array' and jsonb_array_length(pact) > 0
+                      then jsonb_build_array(pact -> 0 ->> 'id') else '[]'::jsonb end
+    ));
+    insert into messages (connection_id, sender_id, body)
+    values (new.connection_id, other, 'Aku juga sudah check-in. Streak kita aman! 🔥');
+    return new;
+  end if;
+
+  select count(*) into n from messages where connection_id = new.connection_id and kind = 'text';
   insert into messages (connection_id, sender_id, body)
-  values (new.connection_id, other,
-          case when new.kind = 'session' then 'Jadwalnya cocok, aku ikut! Sampai ketemu nanti 👍'
-               else replies[(n % 4) + 1] end);
+  values (new.connection_id, other, replies[(n % 4) + 1]);
   return new;
 end $$;
 
@@ -153,3 +188,5 @@ grant select, insert on public.messages to authenticated;
 grant execute on function public.is_campus_email(text) to authenticated;
 grant execute on function public.is_accepted_member(uuid) to authenticated;
 revoke all on public.profiles, public.connections, public.messages from anon;
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.profiles, public.connections, public.messages to service_role;

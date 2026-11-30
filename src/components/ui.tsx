@@ -1,5 +1,6 @@
 "use client";
 
+import { X } from "lucide-react";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 
@@ -7,8 +8,8 @@ const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-strong disabled:bg-brand/50",
-  secondary: "bg-surface text-ink border border-line hover:border-brand hover:text-brand disabled:opacity-50",
+  primary: "bg-brand text-white shadow-sm hover:bg-brand-strong disabled:bg-brand/40 disabled:shadow-none",
+  secondary: "bg-surface text-ink border border-line hover:border-brand disabled:opacity-50",
   ghost: "text-brand hover:bg-brand-soft disabled:opacity-50",
   danger: "bg-surface text-danger border border-line hover:border-danger disabled:opacity-50",
 };
@@ -31,7 +32,7 @@ export function Button({
     <button
       {...props}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-semibold transition-colors disabled:cursor-not-allowed",
+        "inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl font-semibold transition-colors disabled:cursor-not-allowed",
         sizes[size],
         variants[variant],
         block && "w-full",
@@ -44,11 +45,13 @@ export function Button({
 export function ButtonLink({
   href,
   variant = "primary",
+  size = "md",
   block,
   children,
 }: {
   href: string;
   variant?: Variant;
+  size?: Size;
   block?: boolean;
   children: ReactNode;
 }) {
@@ -56,7 +59,8 @@ export function ButtonLink({
     <Link
       href={href}
       className={cx(
-        "inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors",
+        "inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition-colors",
+        sizes[size],
         variants[variant],
         block && "w-full",
       )}
@@ -77,7 +81,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-surface px-4 text-[15px] text-ink placeholder:text-faint outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
+  "w-full rounded-2xl border border-line bg-surface px-4 text-[15px] text-ink placeholder:text-faint outline-none focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, "h-12", props.className)} />;
@@ -88,7 +92,11 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx("rounded-[var(--radius-card)] border border-line bg-surface p-4", className)}>{children}</div>;
+  return (
+    <div className={cx("rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(63,38,20,0.05)]", className)}>
+      {children}
+    </div>
+  );
 }
 
 export function Chip({
@@ -107,7 +115,7 @@ export function Chip({
       aria-pressed={active}
       className={cx(
         "h-9 shrink-0 rounded-full border px-4 text-sm font-medium transition-colors",
-        active ? "border-brand bg-brand text-white" : "border-line bg-surface text-muted hover:border-brand hover:text-brand",
+        active ? "border-brand bg-brand text-white" : "border-line bg-surface text-muted hover:border-brand hover:text-ink",
       )}
     >
       {children}
@@ -125,7 +133,7 @@ export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?
   return <span className={cx("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium", tones[tone])}>{children}</span>;
 }
 
-const avatarColors = ["#3b5bdb", "#12805c", "#b4501b", "#7c3aed", "#0f766e", "#be185d", "#4d7c0f"];
+const avatarColors = ["#5c381f", "#8a4b0f", "#2f8f5b", "#6b4a8a", "#a14a24", "#36627f", "#7a5a12"];
 
 export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
   const initials = name
@@ -166,8 +174,14 @@ export function ScoreRing({ score, size = 56 }: { score: number; size?: number }
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="text-[15px] font-bold text-ink">{score}</span>
-        <span className="text-[9px] font-medium text-muted">% cocok</span>
+        {size >= 56 ? (
+          <>
+            <span className="text-[15px] font-bold text-ink">{score}</span>
+            <span className="text-[9px] font-medium text-muted">% cocok</span>
+          </>
+        ) : (
+          <span className="text-[13px] font-bold text-ink">{score}%</span>
+        )}
       </div>
     </div>
   );
@@ -185,7 +199,7 @@ export function Spinner({ label = "Memuat…" }: { label?: string }) {
 export function ErrorNote({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
+    <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
       {children}
     </p>
   );
@@ -197,6 +211,46 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
       <p className="text-base font-semibold text-ink">{title}</p>
       <p className="mt-1 text-sm text-muted">{body}</p>
       {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+export function Progress({ value, tone = "accent", label }: { value: number; tone?: "accent" | "brand" | "ok"; label?: string }) {
+  const fills = { accent: "bg-accent", brand: "bg-brand", ok: "bg-ok" };
+  return (
+    <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div className={cx("h-full rounded-full transition-[width] duration-500", fills[tone])} style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
+    </div>
+  );
+}
+
+export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-2.5 flex items-center justify-between gap-3">
+      <h2 className="text-[15px] font-semibold text-ink">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-30 flex items-end bg-ink/40" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        className="pb-safe animate-rise mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface px-5 pt-5"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-lg font-bold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Tutup" className="-mr-2 rounded-full p-2 text-muted hover:bg-canvas">
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

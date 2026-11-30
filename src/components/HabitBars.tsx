@@ -17,7 +17,7 @@ export function HabitBars({ mine, other, otherName }: { mine: HabitVector; other
       {(Object.keys(dims) as DimensionKey[]).map((d) => (
         <div key={d}>
           <p className="mb-1.5 text-xs font-semibold text-ink">{dims[d].title}</p>
-          <div className="relative h-2 rounded-full bg-canvas">
+          <div className="relative h-2 rounded-full bg-surface-2">
             <div className="absolute inset-y-0 left-1/2 w-px bg-line" />
             <span
               className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand shadow"

@@ -1,3 +1,5 @@
+export type Mood = "fokus" | "diskusi" | "produktif" | "santai" | "bantu";
+
 export type Profile = {
   id: string;
   fullName: string;
@@ -10,6 +12,8 @@ export type Profile = {
   courses: string[];
   availability: string[];
   quizAnswers: number[] | null;
+  mood: Mood | null;
+  moodDate: string | null;
   isSample?: boolean;
   createdAt: string;
 };
@@ -24,12 +28,25 @@ export type Connection = {
   createdAt: string;
 };
 
+export type PactRule = { id: string; title: string; detail: string; reason: string };
+
 export type StudySession = {
   date: string;
   time: string;
   mode: "online" | "offline";
   place: string;
   topic: string;
+  pact?: PactRule[];
+};
+
+export type MessageKind = "text" | "session" | "agree" | "checkin";
+
+export type MessageMeta = {
+  ref?: string;
+  day?: string;
+  comfort?: number;
+  followed?: boolean;
+  helpful?: string[];
 };
 
 export type Message = {
@@ -37,8 +54,9 @@ export type Message = {
   connectionId: string;
   senderId: string;
   body: string;
-  kind: "text" | "session";
+  kind: MessageKind;
   session: StudySession | null;
+  meta: MessageMeta | null;
   createdAt: string;
 };
 

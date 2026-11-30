@@ -1,17 +1,20 @@
 "use client";
 
-import { ArrowLeft, BookOpen, GraduationCap, MapPin } from "lucide-react";
+import { ArrowLeft, BookOpen, GraduationCap, Handshake, MapPin } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { PlainShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { ConnectButton } from "@/components/ConnectButton";
 import { HabitBars } from "@/components/HabitBars";
+import { PactRules } from "@/components/Pact";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
 import { Avatar, Card, EmptyState, ScoreRing, Spinner, Tag } from "@/components/ui";
 import { getRepo } from "@/lib/data";
 import { useConns } from "@/lib/hooks";
-import { scoreMatch, weights } from "@/lib/matching";
+import { moodWeight, scoreMatch, weights } from "@/lib/matching";
+import { activeMood, moodLabel } from "@/lib/mood";
+import { suggestPact } from "@/lib/pact";
 import { personalityOf, toVector } from "@/lib/quiz";
 import type { Profile } from "@/lib/types";
 
@@ -33,7 +36,7 @@ function Bar({ label, value, weight }: { label: string; value: number; weight: n
           {Math.round(value * 100)}% · bobot {Math.round(weight * 100)}%
         </span>
       </div>
-      <div className="mt-1.5 h-2 rounded-full bg-canvas">
+      <div className="mt-1.5 h-2 rounded-full bg-surface-2">
         <div className="h-2 rounded-full bg-accent" style={{ width: `${value * 100}%` }} />
       </div>
     </div>
@@ -56,6 +59,16 @@ function ProfileView({ me }: { me: Profile }) {
   const match = scoreMatch(me, other);
   const isMe = other.id === me.id;
   const first = other.fullName.split(" ")[0];
+  const theirMood = activeMood(other);
+  const pact =
+    match && !isMe && other.quizAnswers
+      ? suggestPact(
+          { name: me.fullName, answers: me.quizAnswers!, mood: activeMood(me) },
+          { name: other.fullName, answers: other.quizAnswers, mood: theirMood },
+          match.sharedSlots,
+        )
+      : [];
+  const scale = match?.parts.mood === null ? 1 : 1 - moodWeight;
 
   return (
     <PlainShell>
@@ -66,15 +79,18 @@ function ProfileView({ me }: { me: Profile }) {
         <p className="font-semibold">Profil</p>
       </header>
 
-      <div className="flex-1 px-4 pb-32 pt-5">
+      <div className="flex-1 px-5 pb-32 pt-5">
         <div className="flex items-center gap-4">
           <Avatar name={other.fullName} size={64} />
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-xl font-bold">{other.fullName}</h1>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <h1 className="text-xl font-bold leading-tight">{other.fullName}</h1>
               {other.isSample && <Tag>Contoh</Tag>}
             </div>
-            {other.quizAnswers && <p className="text-sm font-medium text-brand-strong">{personalityOf(toVector(other.quizAnswers)).name}</p>}
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {other.quizAnswers && <Tag tone="brand">{personalityOf(toVector(other.quizAnswers)).name}</Tag>}
+              {theirMood && <Tag tone="accent">Mood: {moodLabel(theirMood)}</Tag>}
+            </div>
           </div>
           {match && !isMe && <ScoreRing score={match.score} size={64} />}
         </div>
@@ -92,9 +108,10 @@ function ProfileView({ me }: { me: Profile }) {
         {match && !isMe && (
           <Section title="Kenapa kalian cocok">
             <Card className="space-y-4">
-              <Bar label="Kebiasaan belajar" value={match.parts.habits} weight={weights.habits} />
-              <Bar label="Waktu luang" value={match.parts.schedule} weight={weights.schedule} />
-              <Bar label="Mata kuliah" value={match.parts.courses} weight={weights.courses} />
+              <Bar label="Kebiasaan belajar" value={match.parts.habits} weight={weights.habits * scale} />
+              <Bar label="Waktu luang" value={match.parts.schedule} weight={weights.schedule * scale} />
+              <Bar label="Mata kuliah" value={match.parts.courses} weight={weights.courses * scale} />
+              {match.parts.mood !== null && <Bar label="Mood hari ini" value={match.parts.mood} weight={moodWeight} />}
               {match.reasons.length > 0 && (
                 <ul className="space-y-1 border-t border-line pt-3">
                   {match.reasons.map((r) => (
@@ -105,6 +122,18 @@ function ProfileView({ me }: { me: Profile }) {
                   ))}
                 </ul>
               )}
+            </Card>
+          </Section>
+        )}
+
+        {pact.length > 0 && (
+          <Section title={`Kalau belajar bareng ${first}`}>
+            <Card>
+              <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-ink">
+                <Handshake size={14} className="text-accent" /> Usulan Study Pact dari Mindo
+              </p>
+              <PactRules rules={pact} />
+              <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Pact ini muncul saat kalian membuat ajakan sesi belajar, dan bisa diubah sebelum disetujui.</p>
             </Card>
           </Section>
         )}

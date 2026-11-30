@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getRepo } from "./data";
-import type { Connection, Profile } from "./types";
+import { pairStats, type PairStats } from "./streak";
+import type { Connection, Message, Profile } from "./types";
 
 export type ConnectionState = "none" | "sent" | "incoming" | "connected" | "declined";
 
@@ -58,4 +59,57 @@ export function useProfiles(ids: string[]) {
   }, [key]);
 
   return map;
+}
+
+export function useActivity() {
+  const [msgs, setMsgs] = useState<Message[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  const reload = useCallback(async () => {
+    try {
+      setMsgs(await getRepo().listActivity());
+    } catch (e) {
+      console.error("Aktivitas gagal dimuat", e);
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+    const onFocus = () => void reload();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [reload]);
+
+  const byConn = useMemo(() => {
+    const map = new Map<string, Message[]>();
+    msgs.forEach((m) => {
+      if (!map.has(m.connectionId)) map.set(m.connectionId, []);
+      map.get(m.connectionId)!.push(m);
+    });
+    return map;
+  }, [msgs]);
+
+  return { msgs, byConn, loaded, reload };
+}
+
+export type Pair = { conn: Connection; otherId: string; other?: Profile; msgs: Message[]; stats: PairStats };
+
+export function usePairs(meId: string) {
+  const conns = useConns(meId);
+  const activity = useActivity();
+  const accepted = conns.connections.filter((c) => c.status === "accepted");
+  const otherOf = useCallback((c: Connection) => (c.requesterId === meId ? c.addresseeId : c.requesterId), [meId]);
+  const people = useProfiles(conns.connections.map(otherOf));
+
+  const pairs: Pair[] = accepted
+    .map((conn) => {
+      const otherId = otherOf(conn);
+      const msgs = activity.byConn.get(conn.id) ?? [];
+      return { conn, otherId, other: people[otherId], msgs, stats: pairStats(msgs, meId, otherId) };
+    })
+    .sort((a, b) => b.stats.streak - a.stats.streak || b.stats.xp - a.stats.xp);
+
+  return { pairs, conns, activity, people, otherOf, loaded: conns.loaded && activity.loaded };
 }

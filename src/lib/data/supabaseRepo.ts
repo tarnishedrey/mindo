@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
-import type { AuthUser, Connection, Message, Profile, StudySession } from "../types";
-import { RepoError, type ProfileInput, type Repo } from "./repo";
+import type { AuthUser, Connection, Message, MessageMeta, Mood, Profile, StudySession } from "../types";
+import { activityKinds, RepoError, type MessageExtra, type ProfileInput, type Repo } from "./repo";
 
 type ProfileRow = {
   id: string;
@@ -14,6 +14,8 @@ type ProfileRow = {
   courses: string[];
   availability: string[];
   quiz_answers: number[] | null;
+  mood: Mood | null;
+  mood_date: string | null;
   is_sample: boolean;
   created_at: string;
 };
@@ -25,6 +27,7 @@ type MessageRow = {
   body: string;
   kind: Message["kind"];
   session: StudySession | null;
+  meta: MessageMeta | null;
   created_at: string;
 };
 
@@ -40,6 +43,8 @@ const toProfile = (r: ProfileRow): Profile => ({
   courses: r.courses ?? [],
   availability: r.availability ?? [],
   quizAnswers: r.quiz_answers,
+  mood: r.mood ?? null,
+  moodDate: r.mood_date ?? null,
   isSample: r.is_sample,
   createdAt: r.created_at,
 });
@@ -57,6 +62,7 @@ const toMessage = (r: MessageRow): Message => ({
   body: r.body,
   kind: r.kind,
   session: r.session,
+  meta: r.meta ?? null,
   createdAt: r.created_at,
 });
 
@@ -155,6 +161,18 @@ export class SupabaseRepo implements Repo {
     return toProfile(data as ProfileRow);
   }
 
+  async saveMood(mood: Mood | null, day: string) {
+    const id = await this.uid();
+    const { data, error } = await this.sb
+      .from("profiles")
+      .update({ mood, mood_date: mood ? day : null })
+      .eq("id", id)
+      .select()
+      .single();
+    fail(error, "Mood gagal disimpan");
+    return toProfile(data as ProfileRow);
+  }
+
   async getProfile(id: string) {
     const { data, error } = await this.sb.from("profiles").select("*").eq("id", id).maybeSingle();
     fail(error, "Profil gagal dimuat");
@@ -214,11 +232,24 @@ export class SupabaseRepo implements Repo {
     return (data as MessageRow[]).map(toMessage);
   }
 
-  async sendMsg(connectionId: string, body: string, session?: StudySession) {
-    const me = await this.uid();
+  async listActivity() {
     const { data, error } = await this.sb
       .from("messages")
-      .insert({ connection_id: connectionId, sender_id: me, body, kind: session ? "session" : "text", session: session ?? null })
+      .select("*")
+      .in("kind", activityKinds)
+      .order("created_at", { ascending: true })
+      .limit(1000);
+    fail(error, "Aktivitas gagal dimuat");
+    return (data as MessageRow[]).map(toMessage);
+  }
+
+  async sendMsg(connectionId: string, body: string, extra: MessageExtra = {}) {
+    const me = await this.uid();
+    const { session = null, meta = null } = extra;
+    const kind = extra.kind ?? (session ? "session" : "text");
+    const { data, error } = await this.sb
+      .from("messages")
+      .insert({ connection_id: connectionId, sender_id: me, body, kind, session, meta })
       .select()
       .single();
     fail(error, "Pesan gagal dikirim");
