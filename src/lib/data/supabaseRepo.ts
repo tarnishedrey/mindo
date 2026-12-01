@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
-import type { AuthUser, Connection, Message, MessageMeta, Mood, Profile, StudySession } from "../types";
+import type { AuthUser, BlockedUser, Connection, Message, MessageMeta, Mood, Profile, ReportReason, StudySession } from "../types";
 import { activityKinds, RepoError, type MessageExtra, type ProfileInput, type Repo } from "./repo";
 
 type ProfileRow = {
@@ -268,5 +268,30 @@ export class SupabaseRepo implements Repo {
     return () => {
       void this.sb.removeChannel(channel);
     };
+  }
+
+  async block(userId: string) {
+    const { error } = await this.sb.rpc("block_user", { target: userId });
+    fail(error, "Gagal memblokir");
+  }
+
+  async unblock(userId: string) {
+    const { error } = await this.sb.rpc("unblock_user", { target: userId });
+    fail(error, "Gagal membuka blokir");
+  }
+
+  async listBlocked(): Promise<BlockedUser[]> {
+    const { data, error } = await this.sb.rpc("my_blocks");
+    fail(error, "Daftar blokir gagal dimuat");
+    return ((data ?? []) as { id: string; full_name: string; university: string }[]).map((r) => ({
+      id: r.id,
+      fullName: r.full_name,
+      university: r.university,
+    }));
+  }
+
+  async report(userId: string, reason: ReportReason, details: string) {
+    const { error } = await this.sb.from("reports").insert({ reported_id: userId, reason, details: details.trim() });
+    fail(error, "Laporan gagal dikirim");
   }
 }

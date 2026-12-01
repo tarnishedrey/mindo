@@ -69,6 +69,15 @@ Streak dihitung per pasangan: jumlah hari berturut-turut (sampai hari ini atau k
 
 Tampilan mengikuti desain Figma tim (warna, Mondy, ikon mood, kartu, dan navigasi), dengan teks yang memenuhi kontras WCAG AA. Mondy dan logo berupa SVG di `public/mondy/` dan `public/brand/`; ikon ada di `src/components/icons.tsx`.
 
+## Laporan dan blokir
+
+Di profil atau chat seseorang, tombol **⋯** membuka dua pilihan:
+
+- **Laporkan:** pilih alasan (spam, pelecehan, konten tidak pantas, akun palsu, atau lainnya), tulis keterangan singkat bila perlu, dan pilih apakah orang itu langsung diblokir. Laporan masuk ke tabel `reports` dan hanya bisa dibaca pelapor dan tim lewat dashboard Supabase.
+- **Blokir:** kedua akun saling tidak terlihat di rekomendasi dan profil, ajakan baru ditolak, serta chat dan streak ditutup. Orang yang diblokir tidak diberi tahu.
+
+Aturan ini dijaga di database (RLS dan fungsi `block_user`, `unblock_user`, `my_blocks`), bukan hanya di tampilan. Blokir bisa dibuka lagi dari **Profile → Akun diblokir**; riwayat chat lama tidak dikembalikan.
+
 ## Memasang backend Supabase
 
 1. Buat project gratis di [supabase.com](https://supabase.com).

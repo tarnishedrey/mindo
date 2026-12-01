@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CalendarDays, LogOut, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import { Ban, BookOpen, CalendarDays, LogOut, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/AppShell";
@@ -80,6 +80,7 @@ function Me({ me }: { me: Profile }) {
         <ListRow icon={<CalendarDays size={22} />} title="Waktu luang" subtitle={`${me.availability.length} waktu dipilih`} href="/onboarding?edit=schedule" />
         <ListRow icon={<BookOpen size={22} />} title="Mata kuliah" subtitle={me.courses.length ? me.courses.join(", ") : "Belum diisi"} href="/onboarding?edit=profile" />
         <ListRow icon={<MondyIcon size={22} />} title="Mondy dan streak" subtitle="Lihat perkembangan kalian" href="/mondy" />
+        <ListRow icon={<Ban size={22} />} title="Akun diblokir" subtitle="Atur siapa yang tidak bisa menghubungimu" href="/me/blocked" />
         <ListRow icon={<LogOut size={22} />} title="Keluar" tone="danger" onClick={() => void logout()} />
         {repo.mode === "demo" && <ListRow icon={<RotateCcw size={22} />} title="Reset data demo" tone="danger" onClick={reset} />}
       </nav>

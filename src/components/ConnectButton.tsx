@@ -60,7 +60,7 @@ export function ConnectButton({
         <Check size={16} /> Terima ajakan
       </Button>
     );
-  } else if (state === "declined") {
+  } else if (state === "declined" || state === "blocked") {
     control = (
       <Button variant="secondary" disabled size={size} block={!compact}>
         Tidak terhubung

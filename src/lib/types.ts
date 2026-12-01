@@ -18,7 +18,7 @@ export type Profile = {
   createdAt: string;
 };
 
-export type ConnectionStatus = "pending" | "accepted" | "declined";
+export type ConnectionStatus = "pending" | "accepted" | "declined" | "blocked";
 
 export type Connection = {
   id: string;
@@ -62,3 +62,7 @@ export type Message = {
 };
 
 export type AuthUser = { id: string; email: string; name: string };
+
+export type ReportReason = "spam" | "pelecehan" | "tidak_pantas" | "palsu" | "lainnya";
+
+export type BlockedUser = { id: string; fullName: string; university: string };

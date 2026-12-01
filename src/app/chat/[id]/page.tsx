@@ -8,6 +8,7 @@ import { BackButton, PlainShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { Mondy } from "@/components/Mondy";
 import { PactEditor, PactRules } from "@/components/Pact";
+import { SafetyMenu } from "@/components/Safety";
 import { StreakChip } from "@/components/PairCard";
 import { Avatar, Button, EmptyState, ErrorNote, Field, Input, Sheet, Spinner, Tag, cx } from "@/components/ui";
 import { getRepo, RepoError } from "@/lib/data";
@@ -399,7 +400,10 @@ function Chat({ me }: { me: Profile }) {
   if (!conn || conn.status !== "accepted")
     return (
       <PlainShell>
-        <EmptyState title="Chat belum tersedia" body="Chat terbuka setelah ajakan belajar diterima." />
+        <EmptyState
+          title={conn?.status === "blocked" ? "Chat ini tidak tersedia lagi" : "Chat belum tersedia"}
+          body={conn?.status === "blocked" ? "Kalian tidak lagi terhubung di Mindo." : "Chat terbuka setelah ajakan belajar diterima."}
+        />
       </PlainShell>
     );
 
@@ -420,6 +424,7 @@ function Chat({ me }: { me: Profile }) {
               <p className="truncate text-xs text-muted">{other?.university}</p>
             </div>
           </Link>
+          {other && <SafetyMenu userId={other.id} name={other.fullName} onBlocked={() => router.replace("/connections")} />}
         </div>
         <div className="flex items-center gap-3 border-t border-line px-4 py-2">
           <Link href="/mondy" className="flex min-w-0 flex-1 items-center gap-2" aria-label="Lihat Mondy">
