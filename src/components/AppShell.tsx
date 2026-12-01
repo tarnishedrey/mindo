@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CheckCircle2, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useConns } from "@/lib/hooks";
 import { ChatIcon, HomeIcon, MatchIcon, MondyIcon, ProfileIcon } from "./icons";
 import { Logo } from "./Logo";
@@ -50,6 +50,19 @@ export function AppShell({
 }) {
   const path = usePathname();
   const { incoming } = useConns(me);
+  const [flash, setFlash] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const text = sessionStorage.getItem("mindo-flash");
+      if (!text) return;
+      sessionStorage.removeItem("mindo-flash");
+      setFlash(text);
+      const t = setTimeout(() => setFlash(null), 6000);
+      return () => clearTimeout(t);
+    } catch {
+    }
+  }, []);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-canvas">
@@ -71,7 +84,18 @@ export function AppShell({
         )}
       </header>
 
-      <main className="flex-1 px-5 pb-28 pt-5">{children}</main>
+      <main className="flex-1 px-5 pb-28 pt-5">
+        {flash && (
+          <div role="status" className="animate-rise mb-4 flex items-center gap-2.5 rounded-[16px] bg-ok-soft px-4 py-3 text-sm font-semibold text-ok">
+            <CheckCircle2 size={18} className="shrink-0" />
+            <span className="flex-1">{flash}</span>
+            <button type="button" onClick={() => setFlash(null)} aria-label="Tutup pemberitahuan" className="rounded-full p-1 hover:bg-white/60">
+              <X size={16} />
+            </button>
+          </div>
+        )}
+        {children}
+      </main>
 
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 backdrop-blur" aria-label="Navigasi utama">
         <ul className="mx-auto grid max-w-md grid-cols-5">

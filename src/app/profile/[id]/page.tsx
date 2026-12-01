@@ -1,13 +1,14 @@
 "use client";
 
 import { BookOpen, GraduationCap, Handshake, MapPin } from "lucide-react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BackButton, PlainShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { ConnectButton } from "@/components/ConnectButton";
 import { HabitBars } from "@/components/HabitBars";
 import { PactRules } from "@/components/Pact";
+import { SafetyMenu } from "@/components/Safety";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
 import { Avatar, Card, EmptyState, ScoreRing, Spinner, Tag } from "@/components/ui";
 import { getRepo } from "@/lib/data";
@@ -44,6 +45,7 @@ function Bar({ label, value, weight }: { label: string; value: number; weight: n
 }
 
 function ProfileView({ me }: { me: Profile }) {
+  const router = useRouter();
   const { id } = useParams<{ id: string }>();
   const [other, setOther] = useState<Profile | null | undefined>(undefined);
   const conns = useConns(me.id);
@@ -73,7 +75,10 @@ function ProfileView({ me }: { me: Profile }) {
     <PlainShell>
       <header className="flex items-center justify-between px-5 pt-5">
         <BackButton />
-        {other.isSample && <Tag>Contoh</Tag>}
+        <div className="flex items-center gap-2">
+          {other.isSample && <Tag>Contoh</Tag>}
+          {!isMe && <SafetyMenu userId={other.id} name={other.fullName} onBlocked={() => router.replace("/discover")} />}
+        </div>
       </header>
 
       <div className="flex-1 px-5 pb-32 pt-2">

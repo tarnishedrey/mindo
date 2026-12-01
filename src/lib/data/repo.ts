@@ -1,4 +1,4 @@
-import type { AuthUser, Connection, Message, MessageKind, MessageMeta, Mood, Profile, StudySession } from "../types";
+import type { AuthUser, BlockedUser, Connection, Message, MessageKind, MessageMeta, Mood, Profile, ReportReason, StudySession } from "../types";
 
 export type ProfileInput = Omit<Profile, "id" | "createdAt" | "isSample" | "mood" | "moodDate">;
 
@@ -29,6 +29,11 @@ export interface Repo {
   listActivity(): Promise<Message[]>;
   sendMsg(connectionId: string, body: string, extra?: MessageExtra): Promise<Message>;
   onMsg(connectionId: string, cb: (m: Message) => void): () => void;
+
+  block(userId: string): Promise<void>;
+  unblock(userId: string): Promise<void>;
+  listBlocked(): Promise<BlockedUser[]>;
+  report(userId: string, reason: ReportReason, details: string): Promise<void>;
 }
 
 export const activityKinds: MessageKind[] = ["session", "agree", "checkin"];

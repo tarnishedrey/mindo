@@ -5,7 +5,7 @@ import { getRepo } from "./data";
 import { pairStats, type PairStats } from "./streak";
 import type { Connection, Message, Profile } from "./types";
 
-export type ConnectionState = "none" | "sent" | "incoming" | "connected" | "declined";
+export type ConnectionState = "none" | "sent" | "incoming" | "connected" | "declined" | "blocked";
 
 export function useConns(me: string) {
   const [connections, setConnections] = useState<Connection[]>([]);
@@ -34,6 +34,7 @@ export function useConns(me: string) {
     if (!c) return "none";
     if (c.status === "accepted") return "connected";
     if (c.status === "declined") return "declined";
+    if (c.status === "blocked") return "blocked";
     return c.requesterId === me ? "sent" : "incoming";
   };
 

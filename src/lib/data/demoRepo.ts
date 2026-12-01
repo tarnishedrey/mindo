@@ -3,7 +3,7 @@ import { todayKey } from "../mood";
 import { suggestPact } from "../pact";
 import samples from "../sampleProfiles.json";
 import { currentSession, shiftDay } from "../streak";
-import type { AuthUser, Connection, Message, MessageKind, Mood, Profile } from "../types";
+import type { AuthUser, BlockedUser, Connection, Message, MessageKind, Mood, Profile, ReportReason } from "../types";
 import { activityKinds, RepoError, type MessageExtra, type ProfileInput, type Repo } from "./repo";
 
 type DemoUser = { id: string; email: string; password: string };
@@ -14,6 +14,8 @@ type Store = {
   profiles: Profile[];
   connections: Connection[];
   messages: Message[];
+  blocks: { blocker: string; blocked: string }[];
+  reports: { id: string; reporter: string; reported: string; reason: ReportReason; details: string; createdAt: string }[];
 };
 
 const storeKey = "mindo-demo-v2";
@@ -53,6 +55,8 @@ function freshStore(): Store {
     })),
     connections: [],
     messages: [],
+    blocks: [],
+    reports: [],
   };
 }
 
@@ -74,7 +78,7 @@ export class DemoRepo implements Repo {
       const raw = localStorage.getItem(storeKey);
       if (raw) {
         const parsed = JSON.parse(raw) as Store;
-        if (parsed.version === 2) return parsed;
+        if (parsed.version === 2) return { ...parsed, blocks: parsed.blocks ?? [], reports: parsed.reports ?? [] };
       }
     } catch {
     }
@@ -91,6 +95,14 @@ export class DemoRepo implements Repo {
   private me(s: Store): string {
     if (!s.sessionUserId) throw new RepoError("Kamu perlu masuk dulu.");
     return s.sessionUserId;
+  }
+
+  private blockedBetween(s: Store, a: string, b: string) {
+    return s.blocks.some((x) => (x.blocker === a && x.blocked === b) || (x.blocker === b && x.blocked === a));
+  }
+
+  private hidden(s: Store, id: string) {
+    return !!s.sessionUserId && this.blockedBetween(s, s.sessionUserId, id);
   }
 
   private emitAuth(u: AuthUser | null) {
@@ -187,11 +199,14 @@ export class DemoRepo implements Repo {
   }
 
   async getProfile(id: string) {
-    return this.load().profiles.find((p) => p.id === id) ?? null;
+    const s = this.load();
+    if (this.hidden(s, id)) return null;
+    return s.profiles.find((p) => p.id === id) ?? null;
   }
 
   async listProfiles() {
-    return this.load().profiles.filter((p) => p.quizAnswers);
+    const s = this.load();
+    return s.profiles.filter((p) => p.quizAnswers && !this.hidden(s, p.id));
   }
 
   async listConns() {
@@ -206,6 +221,7 @@ export class DemoRepo implements Repo {
     const s = this.load();
     const me = this.me(s);
     if (toId === me) throw new RepoError("Tidak bisa terhubung dengan diri sendiri.");
+    if (this.blockedBetween(s, me, toId)) throw new RepoError("Tidak bisa mengajak akun ini.");
     const exists = s.connections.some(
       (c) => (c.requesterId === me && c.addresseeId === toId) || (c.requesterId === toId && c.addresseeId === me),
     );
@@ -284,6 +300,53 @@ export class DemoRepo implements Repo {
     };
   }
 
+  async block(userId: string) {
+    const s = this.load();
+    const me = this.me(s);
+    if (userId === me) throw new RepoError("Tidak bisa memblokir akun ini.");
+    if (!s.blocks.some((x) => x.blocker === me && x.blocked === userId)) s.blocks.push({ blocker: me, blocked: userId });
+    s.connections.forEach((c) => {
+      if ([c.requesterId, c.addresseeId].includes(me) && [c.requesterId, c.addresseeId].includes(userId)) c.status = "blocked";
+    });
+    this.save(s);
+    this.emitConns();
+  }
+
+  async unblock(userId: string) {
+    const s = this.load();
+    const me = this.me(s);
+    s.blocks = s.blocks.filter((x) => !(x.blocker === me && x.blocked === userId));
+    if (!s.blocks.some((x) => x.blocker === userId && x.blocked === me)) {
+      const gone = new Set(
+        s.connections
+          .filter((c) => c.status === "blocked" && [c.requesterId, c.addresseeId].includes(me) && [c.requesterId, c.addresseeId].includes(userId))
+          .map((c) => c.id),
+      );
+      s.connections = s.connections.filter((c) => !gone.has(c.id));
+      s.messages = s.messages.filter((m) => !gone.has(m.connectionId));
+    }
+    this.save(s);
+    this.emitConns();
+  }
+
+  async listBlocked(): Promise<BlockedUser[]> {
+    const s = this.load();
+    const me = this.me(s);
+    return s.blocks
+      .filter((x) => x.blocker === me)
+      .map((x) => s.profiles.find((p) => p.id === x.blocked))
+      .filter((p): p is Profile => !!p)
+      .map((p) => ({ id: p.id, fullName: p.fullName, university: p.university }));
+  }
+
+  async report(userId: string, reason: ReportReason, details: string) {
+    const s = this.load();
+    const me = this.me(s);
+    if (userId === me) throw new RepoError("Tidak bisa melaporkan diri sendiri.");
+    s.reports.push({ id: uid(), reporter: me, reported: userId, reason, details: details.trim().slice(0, 500), createdAt: now() });
+    this.save(s);
+  }
+
   private pushMsg(connectionId: string, senderId: string, body: string, kind: MessageKind = "text", meta: Message["meta"] = null) {
     const s = this.load();
     const msg: Message = { id: uid(), connectionId, senderId, body, kind, session: null, meta, createdAt: now() };
@@ -339,7 +402,7 @@ export class DemoRepo implements Repo {
       const me = s.profiles.find((p) => p.id === userId);
       if (!me) return;
       const taken = new Set(s.connections.flatMap((c) => [c.requesterId, c.addresseeId]));
-      const candidates = s.profiles.filter((p) => p.isSample && !taken.has(p.id));
+      const candidates = s.profiles.filter((p) => p.isSample && !taken.has(p.id) && !this.blockedBetween(s, userId, p.id));
       const sample = rank(me, candidates)[0]?.profile;
       if (!sample) return;
       s.connections.push({ id: uid(), requesterId: sample.id, addresseeId: userId, status: "pending", createdAt: now() });

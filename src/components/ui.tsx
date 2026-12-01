@@ -2,17 +2,19 @@
 
 import { ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 
 const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
 
-type Variant = "primary" | "secondary" | "soft" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "soft" | "ghost" | "danger" | "destructive";
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-white hover:bg-brand-strong disabled:bg-brand/40",
   secondary: "bg-surface text-brand border border-brand/30 hover:border-brand disabled:opacity-50",
   soft: "bg-brand-soft text-brand hover:bg-[#efd8c2] disabled:opacity-50",
   ghost: "text-brand hover:bg-brand-soft disabled:opacity-50",
   danger: "bg-surface text-danger border border-line hover:border-danger disabled:opacity-50",
+  destructive: "bg-danger text-white hover:bg-[#8f1c13] disabled:opacity-50",
 };
 
 type Size = "md" | "sm" | "icon";
@@ -344,7 +346,8 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
 }
 
 export function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div className="fixed inset-0 z-30 flex items-end bg-brand-strong/40" onClick={onClose}>
       <div
         role="dialog"
@@ -365,7 +368,8 @@ export function Sheet({ title, subtitle, onClose, children }: { title: string; s
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
