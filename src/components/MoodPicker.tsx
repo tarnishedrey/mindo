@@ -43,17 +43,17 @@ export function MoodPicker({ me }: { me: Profile }) {
               disabled={busy !== null}
               onClick={() => void pick(key)}
               className={cx(
-                "relative flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 transition-all",
+                "press relative flex aspect-[4/5] flex-col items-center justify-center gap-1 rounded-[18px] px-0.5",
                 on ? "bg-brand-soft ring-2 ring-brand" : "bg-accent-soft hover:ring-1 hover:ring-brand/40",
                 busy === key && "opacity-60",
               )}
             >
               {on && (
-                <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
+                <span className="animate-pop absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white">
                   <Check size={12} strokeWidth={3} />
                 </span>
               )}
-              <MoodMondy mood={key} size={40} />
+              <MoodMondy key={String(on)} mood={key} size={40} className={on ? "animate-hop" : undefined} />
               <span className="text-[10px] font-bold leading-tight text-brand">{short}</span>
             </button>
           );

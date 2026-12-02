@@ -7,6 +7,7 @@ import { BackButton, PlainShell } from "@/components/AppShell";
 import { useAuth } from "@/components/AuthProvider";
 import { HabitBars } from "@/components/HabitBars";
 import { Logo } from "@/components/Logo";
+import { Confetti } from "@/components/Motion";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
 import { TagInput } from "@/components/TagInput";
 import { Button, Card, ErrorNote, Field, FieldBox, Spinner, Tag, Textarea, boxInput, cx } from "@/components/ui";
@@ -78,6 +79,7 @@ function Onboarding() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     if (loading) return;
@@ -144,9 +146,13 @@ function Onboarding() {
   }
 
   async function answer(value: number) {
+    if (picking) return;
     const next = [...answers];
     next[qIndex] = value;
     setAnswers(next);
+    setPicking(true);
+    await new Promise((r) => setTimeout(r, 180));
+    setPicking(false);
     if (qIndex < questions.length - 1) {
       setQIndex(qIndex + 1);
       return;
@@ -289,7 +295,7 @@ function Onboarding() {
                     disabled={busy}
                     onClick={() => void answer(s.value)}
                     className={cx(
-                      "flex min-h-[52px] w-full items-center justify-center rounded-[14px] border px-4 text-[15px] font-semibold transition-colors",
+                      "press flex min-h-[52px] w-full items-center justify-center rounded-[14px] border px-4 text-[15px] font-semibold",
                       answers[qIndex] === s.value ? "border-brand bg-brand text-white" : "border-brand/30 bg-surface text-brand hover:border-brand hover:bg-accent-soft",
                     )}
                   >
@@ -321,8 +327,11 @@ function Result({ answers, onDone, editing }: { answers: number[]; onDone: () =>
         <Logo size={26} />
       </div>
       <div className="mt-6 flex flex-col items-center text-center">
-        <div className="flex h-24 w-24 items-center justify-center rounded-full bg-accent-soft text-brand">
-          <Check size={44} strokeWidth={3} />
+        <div className="relative">
+          <div className="animate-pop flex h-24 w-24 items-center justify-center rounded-full bg-accent-soft text-brand">
+            <Check size={44} strokeWidth={3} />
+          </div>
+          <Confetti />
         </div>
         <h1 className="mt-5 text-[28px] font-bold">{editing ? "Kuis tersimpan!" : "Semua siap! 🎉"}</h1>
         <p className="mt-2 text-[15px] text-muted">Study personality kamu:</p>

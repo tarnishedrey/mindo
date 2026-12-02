@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 import type { AuthUser, BlockedUser, Connection, Message, MessageMeta, Mood, Profile, ReportReason, StudySession } from "../types";
 import { activityKinds, RepoError, type MessageExtra, type ProfileInput, type Repo } from "./repo";
 
@@ -78,35 +78,58 @@ function fail(error: { message: string } | null, friendly: string): asserts erro
 
 export class SupabaseRepo implements Repo {
   readonly mode = "supabase" as const;
-  private sb: SupabaseClient;
+  private client: Promise<SupabaseClient> | null = null;
 
-  constructor(url: string, anonKey: string) {
-    this.sb = createClient(url, anonKey);
+  constructor(
+    private url: string,
+    private anonKey: string,
+  ) {}
+
+  private sb(): Promise<SupabaseClient> {
+    this.client ??= import("@supabase/supabase-js").then(({ createClient }) => createClient(this.url, this.anonKey));
+    return this.client;
+  }
+
+  private later(start: (sb: SupabaseClient) => () => void) {
+    let stop: (() => void) | null = null;
+    let dead = false;
+    void this.sb().then((sb) => {
+      if (!dead) stop = start(sb);
+    });
+    return () => {
+      dead = true;
+      stop?.();
+    };
   }
 
   private async uid(): Promise<string> {
-    const { data } = await this.sb.auth.getSession();
+    const sb = await this.sb();
+    const { data } = await sb.auth.getSession();
     const id = data.session?.user.id;
     if (!id) throw new RepoError("Kamu perlu masuk dulu.");
     return id;
   }
 
   async getUser(): Promise<AuthUser | null> {
-    const { data } = await this.sb.auth.getSession();
+    const sb = await this.sb();
+    const { data } = await sb.auth.getSession();
     const u = data.session?.user;
     return u ? toUser(u) : null;
   }
 
   onAuthChange(cb: (user: AuthUser | null) => void) {
-    const { data } = this.sb.auth.onAuthStateChange((_e, session) => {
-      const u = session?.user;
-      cb(u ? toUser(u) : null);
+    return this.later((sb) => {
+      const { data } = sb.auth.onAuthStateChange((_e, session) => {
+        const u = session?.user;
+        cb(u ? toUser(u) : null);
+      });
+      return () => data.subscription.unsubscribe();
     });
-    return () => data.subscription.unsubscribe();
   }
 
   async signUp(email: string, password: string) {
-    const { data, error } = await this.sb.auth.signUp({
+    const sb = await this.sb();
+    const { data, error } = await sb.auth.signUp({
       email,
       password,
       options: { emailRedirectTo: typeof window !== "undefined" ? `${window.location.origin}/onboarding` : undefined },
@@ -116,12 +139,14 @@ export class SupabaseRepo implements Repo {
   }
 
   async signIn(email: string, password: string) {
-    const { error } = await this.sb.auth.signInWithPassword({ email, password });
+    const sb = await this.sb();
+    const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw new RepoError("Email atau kata sandi salah, atau email belum dikonfirmasi.");
   }
 
   async signInGoogle(next: string) {
-    const { error } = await this.sb.auth.signInWithOAuth({
+    const sb = await this.sb();
+    const { error } = await sb.auth.signInWithOAuth({
       provider: "google",
       options: {
         redirectTo: `${window.location.origin}/login?next=${encodeURIComponent(next)}`,
@@ -132,7 +157,8 @@ export class SupabaseRepo implements Repo {
   }
 
   async signOut() {
-    await this.sb.auth.signOut();
+    const sb = await this.sb();
+    await sb.auth.signOut();
   }
 
   async getMe() {
@@ -142,6 +168,7 @@ export class SupabaseRepo implements Repo {
   }
 
   async saveMe(input: ProfileInput) {
+    const sb = await this.sb();
     const id = await this.uid();
     const row = {
       id,
@@ -156,14 +183,15 @@ export class SupabaseRepo implements Repo {
       availability: input.availability,
       quiz_answers: input.quizAnswers,
     };
-    const { data, error } = await this.sb.from("profiles").upsert(row).select().single();
+    const { data, error } = await sb.from("profiles").upsert(row).select().single();
     fail(error, "Profil gagal disimpan");
     return toProfile(data as ProfileRow);
   }
 
   async saveMood(mood: Mood | null, day: string) {
+    const sb = await this.sb();
     const id = await this.uid();
-    const { data, error } = await this.sb
+    const { data, error } = await sb
       .from("profiles")
       .update({ mood, mood_date: mood ? day : null })
       .eq("id", id)
@@ -174,26 +202,38 @@ export class SupabaseRepo implements Repo {
   }
 
   async getProfile(id: string) {
-    const { data, error } = await this.sb.from("profiles").select("*").eq("id", id).maybeSingle();
+    const sb = await this.sb();
+    const { data, error } = await sb.from("profiles").select("*").eq("id", id).maybeSingle();
     fail(error, "Profil gagal dimuat");
     return data ? toProfile(data as ProfileRow) : null;
   }
 
+  async getProfiles(ids: string[]) {
+    const sb = await this.sb();
+    if (ids.length === 0) return [];
+    const { data, error } = await sb.from("profiles").select("*").in("id", ids);
+    fail(error, "Profil gagal dimuat");
+    return (data as ProfileRow[]).map(toProfile);
+  }
+
   async listProfiles() {
-    const { data, error } = await this.sb.from("profiles").select("*").not("quiz_answers", "is", null).limit(500);
+    const sb = await this.sb();
+    const { data, error } = await sb.from("profiles").select("*").not("quiz_answers", "is", null).limit(500);
     fail(error, "Daftar mahasiswa gagal dimuat");
     return (data as ProfileRow[]).map(toProfile);
   }
 
   async listConns() {
-    const { data, error } = await this.sb.from("connections").select("*").order("created_at", { ascending: false });
+    const sb = await this.sb();
+    const { data, error } = await sb.from("connections").select("*").order("created_at", { ascending: false });
     fail(error, "Koneksi gagal dimuat");
     return (data as ConnectionRow[]).map(toConnection);
   }
 
   async connect(toId: string) {
+    const sb = await this.sb();
     const me = await this.uid();
-    const { data, error } = await this.sb
+    const { data, error } = await sb
       .from("connections")
       .insert({ requester_id: me, addressee_id: toId })
       .select()
@@ -204,7 +244,8 @@ export class SupabaseRepo implements Repo {
   }
 
   async respond(connectionId: string, accept: boolean) {
-    const { error } = await this.sb
+    const sb = await this.sb();
+    const { error } = await sb
       .from("connections")
       .update({ status: accept ? "accepted" : "declined" })
       .eq("id", connectionId);
@@ -212,17 +253,18 @@ export class SupabaseRepo implements Repo {
   }
 
   onConnsChange(cb: () => void) {
-    const channel = this.sb
-      .channel(`connections-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "connections" }, () => cb())
-      .subscribe();
-    return () => {
-      void this.sb.removeChannel(channel);
-    };
+    return this.later((sb) => {
+      const channel = sb
+        .channel(`connections-${Math.random().toString(36).slice(2)}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "connections" }, () => cb())
+        .subscribe();
+      return () => void sb.removeChannel(channel);
+    });
   }
 
   async listMsgs(connectionId: string) {
-    const { data, error } = await this.sb
+    const sb = await this.sb();
+    const { data, error } = await sb
       .from("messages")
       .select("*")
       .eq("connection_id", connectionId)
@@ -233,7 +275,8 @@ export class SupabaseRepo implements Repo {
   }
 
   async listActivity() {
-    const { data, error } = await this.sb
+    const sb = await this.sb();
+    const { data, error } = await sb
       .from("messages")
       .select("*")
       .in("kind", activityKinds)
@@ -244,10 +287,11 @@ export class SupabaseRepo implements Repo {
   }
 
   async sendMsg(connectionId: string, body: string, extra: MessageExtra = {}) {
+    const sb = await this.sb();
     const me = await this.uid();
     const { session = null, meta = null } = extra;
     const kind = extra.kind ?? (session ? "session" : "text");
-    const { data, error } = await this.sb
+    const { data, error } = await sb
       .from("messages")
       .insert({ connection_id: connectionId, sender_id: me, body, kind, session, meta })
       .select()
@@ -257,31 +301,34 @@ export class SupabaseRepo implements Repo {
   }
 
   onMsg(connectionId: string, cb: (m: Message) => void) {
-    const channel = this.sb
-      .channel(`messages-${connectionId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages", filter: `connection_id=eq.${connectionId}` },
-        (payload) => cb(toMessage(payload.new as MessageRow)),
-      )
-      .subscribe();
-    return () => {
-      void this.sb.removeChannel(channel);
-    };
+    return this.later((sb) => {
+      const channel = sb
+        .channel(`messages-${connectionId}`)
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "messages", filter: `connection_id=eq.${connectionId}` },
+          (payload) => cb(toMessage(payload.new as MessageRow)),
+        )
+        .subscribe();
+      return () => void sb.removeChannel(channel);
+    });
   }
 
   async block(userId: string) {
-    const { error } = await this.sb.rpc("block_user", { target: userId });
+    const sb = await this.sb();
+    const { error } = await sb.rpc("block_user", { target: userId });
     fail(error, "Gagal memblokir");
   }
 
   async unblock(userId: string) {
-    const { error } = await this.sb.rpc("unblock_user", { target: userId });
+    const sb = await this.sb();
+    const { error } = await sb.rpc("unblock_user", { target: userId });
     fail(error, "Gagal membuka blokir");
   }
 
   async listBlocked(): Promise<BlockedUser[]> {
-    const { data, error } = await this.sb.rpc("my_blocks");
+    const sb = await this.sb();
+    const { data, error } = await sb.rpc("my_blocks");
     fail(error, "Daftar blokir gagal dimuat");
     return ((data ?? []) as { id: string; full_name: string; university: string }[]).map((r) => ({
       id: r.id,
@@ -291,7 +338,8 @@ export class SupabaseRepo implements Repo {
   }
 
   async report(userId: string, reason: ReportReason, details: string) {
-    const { error } = await this.sb.from("reports").insert({ reported_id: userId, reason, details: details.trim() });
+    const sb = await this.sb();
+    const { error } = await sb.from("reports").insert({ reported_id: userId, reason, details: details.trim() });
     fail(error, "Laporan gagal dikirim");
   }
 }

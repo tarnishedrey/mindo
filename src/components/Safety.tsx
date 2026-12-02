@@ -4,6 +4,7 @@ import { Ban, CheckCircle2, Flag, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { getRepo, RepoError } from "@/lib/data";
 import { firstName } from "@/lib/format";
+import { drop, stale } from "@/lib/store";
 import type { ReportReason } from "@/lib/types";
 import { Button, ErrorNote, ListRow, Sheet, Textarea, cx } from "./ui";
 
@@ -27,6 +28,10 @@ export function SafetyMenu({ userId, name, onBlocked }: { userId: string; name: 
   const first = firstName(name);
 
   const leave = (text: string) => {
+    drop("profiles");
+    drop(`p:${userId}`);
+    stale("conns");
+    stale("activity");
     try {
       sessionStorage.setItem("mindo-flash", text);
     } catch {

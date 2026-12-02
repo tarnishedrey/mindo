@@ -18,6 +18,7 @@ export interface Repo {
   saveMe(input: ProfileInput): Promise<Profile>;
   saveMood(mood: Mood | null, day: string): Promise<Profile>;
   getProfile(id: string): Promise<Profile | null>;
+  getProfiles(ids: string[]): Promise<Profile[]>;
   listProfiles(): Promise<Profile[]>;
 
   listConns(): Promise<Connection[]>;

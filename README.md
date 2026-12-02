@@ -78,6 +78,18 @@ Di profil atau chat seseorang, tombol **⋯** membuka dua pilihan:
 
 Aturan ini dijaga di database (RLS dan fungsi `block_user`, `unblock_user`, `my_blocks`), bukan hanya di tampilan. Blokir bisa dibuka lagi dari **Profile → Akun diblokir**; riwayat chat lama tidak dikembalikan.
 
+## Animasi dan performa
+
+Animasi dibuat dengan CSS di `globals.css` (masuk halaman, daftar bertahap, sheet yang naik-turun, Mondy melompat saat streak atau level naik, cincin skor dan bar XP yang terisi, skeleton saat memuat). Semuanya mati otomatis kalau perangkat memakai pengaturan *reduce motion*.
+
+Hal yang membuat aplikasi lebih cepat:
+
+- `src/lib/store.ts` menyimpan data (koneksi, profil, aktivitas, pesan) di memori dan memuat ulang di belakang layar, sehingga pindah tab tidak memanggil server lagi. Profil diambil sekaligus dalam satu permintaan.
+- Supabase client baru dimuat saat dibutuhkan, sehingga JavaScript awal setiap halaman turun sekitar 60 kB.
+- Satu file font Inter variabel yang di-*preload* menggantikan empat file font.
+- SVG Mondy dan logo dioptimalkan dengan svgo.
+- Migrasi `004_faster_policies.sql` menambah indeks dan menulis ulang aturan RLS supaya dicek sekali per query, bukan per baris.
+
 ## Memasang backend Supabase
 
 1. Buat project gratis di [supabase.com](https://supabase.com).

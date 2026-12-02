@@ -7,6 +7,7 @@ import { RequireProfile } from "@/components/AuthProvider";
 import { Avatar, Button, EmptyState, ErrorNote, Sheet, Spinner } from "@/components/ui";
 import { getRepo, RepoError } from "@/lib/data";
 import { firstName } from "@/lib/format";
+import { drop, stale } from "@/lib/store";
 import type { BlockedUser, Profile } from "@/lib/types";
 
 function Blocked({ me }: { me: Profile }) {
@@ -34,6 +35,9 @@ function Blocked({ me }: { me: Profile }) {
     setError("");
     try {
       await getRepo().unblock(target.id);
+      drop("profiles");
+      drop(`p:${target.id}`);
+      stale("conns");
       setTarget(null);
       await load();
     } catch (e) {

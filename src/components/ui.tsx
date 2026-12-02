@@ -3,7 +3,7 @@
 import { ChevronRight, Search, X } from "lucide-react";
 import Link from "next/link";
 import { createPortal } from "react-dom";
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
+import { useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 
 const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
 
@@ -24,7 +24,7 @@ const sizes: Record<Size, string> = {
   icon: "h-10 w-10 text-sm",
 };
 
-const shape = "inline-flex shrink-0 items-center justify-center gap-2 rounded-[14px] font-semibold transition-colors";
+const shape = "press inline-flex shrink-0 items-center justify-center gap-2 rounded-[14px] font-semibold";
 
 export function Button({
   variant = "primary",
@@ -282,6 +282,8 @@ export function ScoreRing({ score, size = 56 }: { score: number; size?: number }
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - score / 100)}
+          className="ring-draw"
+          style={{ "--len": c } as React.CSSProperties}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
@@ -303,6 +305,28 @@ export function Spinner({ label = "Memuat…" }: { label?: string }) {
     <div className="flex flex-col items-center justify-center gap-3 py-16 text-sm text-muted" role="status">
       <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-brand-soft border-t-brand" />
       {label}
+    </div>
+  );
+}
+
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cx("skeleton rounded-[14px]", className)} />;
+}
+
+export function ListSkeleton({ rows = 3, tall }: { rows?: number; tall?: boolean }) {
+  return (
+    <div className="space-y-2.5" role="status" aria-label="Memuat">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className={cx("flex items-center gap-3.5 rounded-[20px] border border-line bg-surface px-4", tall ? "py-4" : "py-3")}>
+          <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-2/5 rounded-full" />
+            <Skeleton className="h-3 w-3/5 rounded-full" />
+            {tall && <Skeleton className="h-3 w-1/3 rounded-full" />}
+          </div>
+          {tall && <Skeleton className="h-14 w-14 shrink-0 rounded-full" />}
+        </div>
+      ))}
     </div>
   );
 }
@@ -331,7 +355,7 @@ export function Progress({ value, tone = "accent", label }: { value: number; ton
   const fills = { accent: "bg-accent", brand: "bg-brand", ok: "bg-ok" };
   return (
     <div className="h-2 overflow-hidden rounded-full bg-brand-soft" role="progressbar" aria-label={label} aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
-      <div className={cx("h-full rounded-full transition-[width] duration-500", fills[tone])} style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
+      <div className={cx("grow-x h-full rounded-full transition-[width] duration-500", fills[tone])} style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
     </div>
   );
 }
@@ -346,15 +370,44 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
 }
 
 export function Sheet({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
+  const [leaving, setLeaving] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const done = useRef(onClose);
+  done.current = onClose;
+
+  const close = useCallback(() => {
+    setLeaving(true);
+    setTimeout(() => done.current(), 190);
+  }, []);
+
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    panel.current?.focus({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [close]);
+
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-30 flex items-end bg-brand-strong/40" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex items-end">
+      <div aria-hidden className={cx("absolute inset-0 bg-brand-strong/40", leaving ? "fade-out" : "fade-in")} onClick={close} />
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-        className="pb-safe animate-rise mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-surface px-5 pt-3"
+        className={cx(
+          "pb-safe relative mx-auto max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-surface px-5 pt-3 shadow-2xl outline-none",
+          leaving ? "sheet-out" : "sheet-in",
+        )}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden />
         <div className="mb-5 flex items-start justify-between gap-3">
@@ -362,7 +415,7 @@ export function Sheet({ title, subtitle, onClose, children }: { title: string; s
             <h2 className="text-xl font-bold">{title}</h2>
             {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="-mr-1 flex h-9 w-9 items-center justify-center rounded-full border border-line text-brand hover:bg-canvas">
+          <button type="button" onClick={close} aria-label="Tutup" className="press -mr-1 flex h-9 w-9 items-center justify-center rounded-full border border-line text-brand hover:bg-canvas">
             <X size={18} />
           </button>
         </div>
@@ -372,5 +425,7 @@ export function Sheet({ title, subtitle, onClose, children }: { title: string; s
     document.body,
   );
 }
+
+export const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export { cx };
