@@ -6,7 +6,7 @@ import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { MondyWave } from "@/components/Mondy";
-import { Avatar, Button, ButtonLink, EmptyState, SectionTitle, Spinner, Tag } from "@/components/ui";
+import { Avatar, Button, ButtonLink, EmptyState, ListSkeleton, SectionTitle, Tag, order } from "@/components/ui";
 import { getRepo } from "@/lib/data";
 import { usePairs } from "@/lib/hooks";
 import { scoreMatch } from "@/lib/matching";
@@ -52,7 +52,7 @@ function Connections({ me }: { me: Profile }) {
 
   return (
     <AppShell me={me.id} title="Chat" subtitle="Ayo mulai ngobrol dengan teman belajarmu!">
-      {!loaded && <Spinner />}
+      {!loaded && <ListSkeleton rows={4} />}
       {loaded && connections.length === 0 && (
         <EmptyState
           art={<MondyWave width={180} />}
@@ -65,9 +65,9 @@ function Connections({ me }: { me: Profile }) {
       {incoming.length > 0 && (
         <section className="mb-6">
           <SectionTitle>Ajakan masuk · {incoming.length}</SectionTitle>
-          <ul className="space-y-2.5">
-            {incoming.map((c) => (
-              <li key={c.id} className={row}>
+          <ul className="stagger space-y-2.5">
+            {incoming.map((c, i) => (
+              <li key={c.id} className={row} style={order(i)}>
                 <Person c={c} />
                 <div className="flex gap-1.5">
                   <Button variant="danger" size="icon" className="rounded-full" aria-label="Tolak" disabled={busy === c.id} onClick={() => respond(c, false)}>
@@ -86,10 +86,10 @@ function Connections({ me }: { me: Profile }) {
       {pairs.length > 0 && (
         <section className="mb-6">
           <SectionTitle>Teman belajar · {pairs.length}</SectionTitle>
-          <ul className="space-y-2.5">
-            {pairs.map((p) => (
-              <li key={p.conn.id}>
-                <Link href={`/chat/${p.conn.id}`} className={`${row} transition-colors hover:bg-brand-soft`}>
+          <ul className="stagger space-y-2.5">
+            {pairs.map((p, i) => (
+              <li key={p.conn.id} style={order(i)}>
+                <Link href={`/chat/${p.conn.id}`} className={`${row} press hover:bg-brand-soft`}>
                   <Avatar name={p.other?.fullName ?? "?"} size={44} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
@@ -117,9 +117,9 @@ function Connections({ me }: { me: Profile }) {
       {sent.length > 0 && (
         <section>
           <SectionTitle>Menunggu balasan · {sent.length}</SectionTitle>
-          <ul className="space-y-2.5">
-            {sent.map((c) => (
-              <li key={c.id} className={row}>
+          <ul className="stagger space-y-2.5">
+            {sent.map((c, i) => (
+              <li key={c.id} className={row} style={order(i)}>
                 <Person c={c} />
                 <Tag>Terkirim</Tag>
               </li>

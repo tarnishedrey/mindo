@@ -204,6 +204,12 @@ export class DemoRepo implements Repo {
     return s.profiles.find((p) => p.id === id) ?? null;
   }
 
+  async getProfiles(ids: string[]) {
+    const s = this.load();
+    const want = new Set(ids);
+    return s.profiles.filter((p) => want.has(p.id) && !this.hidden(s, p.id));
+  }
+
   async listProfiles() {
     const s = this.load();
     return s.profiles.filter((p) => p.quizAnswers && !this.hidden(s, p.id));

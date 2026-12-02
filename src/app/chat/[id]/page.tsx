@@ -3,16 +3,18 @@
 import { CalendarDays, CalendarPlus, Check, CheckCircle2, Clock, Handshake, MapPin, Send, Video } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BackButton, PlainShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { Mondy } from "@/components/Mondy";
+import { Celebrate } from "@/components/Motion";
 import { PactEditor, PactRules } from "@/components/Pact";
 import { SafetyMenu } from "@/components/Safety";
 import { StreakChip } from "@/components/PairCard";
 import { Avatar, Button, EmptyState, ErrorNote, Field, Input, Sheet, Spinner, Tag, cx } from "@/components/ui";
 import { getRepo, RepoError } from "@/lib/data";
-import type { MessageExtra } from "@/lib/data/repo";
+import { activityKinds, type MessageExtra } from "@/lib/data/repo";
+import { peek, update, useQuery } from "@/lib/store";
 import { dayOf, endTime, firstName, fmtDay, fmtTime } from "@/lib/format";
 import { useConns, useProfiles } from "@/lib/hooks";
 import { overlap } from "@/lib/matching";
@@ -336,7 +338,9 @@ function Chat({ me }: { me: Profile }) {
   const other = useProfiles(otherId ? [otherId] : [])[otherId];
   const otherName = firstName(other?.fullName ?? "Teman");
 
-  const [messages, setMessages] = useState<Message[] | null>(null);
+  const msgKey = conn?.status === "accepted" ? `msgs:${conn.id}` : null;
+  const q = useQuery<Message[]>(msgKey, () => getRepo().listMsgs(conn!.id), 0);
+  const messages = q.data ?? null;
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState<{ initial?: StudySession } | null>(null);
@@ -344,12 +348,31 @@ function Chat({ me }: { me: Profile }) {
   const endRef = useRef<HTMLDivElement>(null);
   const wantsCheckin = params.get("checkin") === "1";
 
+  const add = useCallback(
+    (m: Message) => {
+      if (!msgKey) return;
+      update<Message[]>(msgKey, (xs) => (!xs ? [m] : xs.some((x) => x.id === m.id) ? xs : [...xs, m]));
+    },
+    [msgKey],
+  );
+
   useEffect(() => {
-    if (!conn || conn.status !== "accepted") return;
-    const repo = getRepo();
-    repo.listMsgs(conn.id).then(setMessages).catch(() => setError("Pesan gagal dimuat."));
-    return repo.onMsg(conn.id, (m) => setMessages((xs) => (xs && !xs.some((x) => x.id === m.id) ? [...xs, m] : xs)));
-  }, [conn?.id, conn?.status]);
+    if (!msgKey) return;
+    return getRepo().onMsg(msgKey.slice(5), add);
+  }, [msgKey, add]);
+
+  useEffect(() => {
+    if (q.error) setError("Pesan gagal dimuat.");
+  }, [q.error]);
+
+  useEffect(() => {
+    if (!messages || !msgKey || peek("activity") === undefined) return;
+    const cid = msgKey.slice(5);
+    update<Message[]>("activity", (xs = []) => [
+      ...xs.filter((m) => m.connectionId !== cid),
+      ...messages.filter((m) => activityKinds.includes(m.kind)),
+    ]);
+  }, [messages, msgKey]);
 
   const seen = useRef(0);
   useEffect(() => {
@@ -360,6 +383,24 @@ function Chat({ me }: { me: Profile }) {
 
   const msgs = useMemo(() => messages ?? [], [messages]);
   const stats = useMemo(() => pairStats(msgs, me.id, otherId), [msgs, me.id, otherId]);
+
+  const initial = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (messages && !initial.current) initial.current = new Set(messages.map((m) => m.id));
+  }, [messages]);
+  const fresh = (id: string) => !!initial.current && !initial.current.has(id);
+
+  const [party, setParty] = useState<{ title: string; body: string } | null>(null);
+  const endParty = useCallback(() => setParty(null), []);
+  const prev = useRef<{ streak: number; level: number } | null>(null);
+  useEffect(() => {
+    if (!messages || !otherId) return;
+    const p = prev.current;
+    prev.current = { streak: stats.streak, level: stats.level };
+    if (!p) return;
+    if (stats.level > p.level) setParty({ title: `Mondy naik ke level ${stats.level}!`, body: `Terus belajar bareng ${otherName} supaya Mondy makin besar.` });
+    else if (stats.streak > p.streak) setParty({ title: `Streak ${stats.streak} hari! 🔥`, body: `Kamu dan ${otherName} sama-sama check-in hari ini.` });
+  }, [messages, otherId, otherName, stats.streak, stats.level]);
   const session = useMemo(() => currentSession(msgs), [msgs]);
 
   useEffect(() => {
@@ -380,8 +421,7 @@ function Chat({ me }: { me: Profile }) {
     if (!conn) return;
     setError("");
     try {
-      const m = await getRepo().sendMsg(conn.id, body, extra);
-      setMessages((xs) => (xs && !xs.some((x) => x.id === m.id) ? [...xs, m] : xs));
+      add(await getRepo().sendMsg(conn.id, body, extra));
     } catch (e) {
       setError(e instanceof RepoError ? e.message : "Pesan gagal dikirim.");
       throw e;
@@ -428,7 +468,7 @@ function Chat({ me }: { me: Profile }) {
         </div>
         <div className="flex items-center gap-3 border-t border-line px-4 py-2">
           <Link href="/mondy" className="flex min-w-0 flex-1 items-center gap-2" aria-label="Lihat Mondy">
-            <Mondy face={stats.face} size={30} />
+            <Mondy key={stats.face} face={stats.face} size={30} className="animate-pop" />
             <StreakChip streak={stats.streak} />
             <span className="truncate text-xs font-bold text-brand">Level {stats.level}</span>
           </Link>
@@ -496,6 +536,7 @@ function Chat({ me }: { me: Profile }) {
                 </div>
               </div>
             );
+          if (fresh(m.id)) body = <div className={cx("bubble-in", mine ? "origin-bottom-right" : "origin-bottom-left")}>{body}</div>;
           return (
             <Fragment key={m.id}>
               {divider && (
@@ -550,6 +591,7 @@ function Chat({ me }: { me: Profile }) {
           onSend={(s) => send(`Ajakan sesi belajar: ${s.topic}`, { kind: "session", session: s })}
         />
       )}
+      {party && <Celebrate face={stats.face} title={party.title} body={party.body} onDone={endParty} />}
       {checkin && (
         <CheckinSheet
           session={session}

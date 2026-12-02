@@ -48,7 +48,17 @@ export type HabitVector = Record<DimensionKey, number>;
 
 export const isLegacy = (answers: number[]) => answers.length === legacy.length;
 
+const vectors = new WeakMap<number[], HabitVector>();
+
 export function toVector(answers: number[]): HabitVector {
+  const hit = vectors.get(answers);
+  if (hit) return hit;
+  const v = computeVector(answers);
+  vectors.set(answers, v);
+  return v;
+}
+
+function computeVector(answers: number[]): HabitVector {
   const key = isLegacy(answers) ? legacy : answers.length === questions.length ? questions : null;
   if (!key) throw new Error("Jawaban kuis harus 10");
   const sums: Record<DimensionKey, number[]> = { suasana: [], caraKerja: [], ritme: [], waktu: [], mode: [] };

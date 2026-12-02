@@ -10,16 +10,16 @@ import { MatchIcon } from "@/components/icons";
 import { MoodMondy } from "@/components/Mondy";
 import { MoodPicker } from "@/components/MoodPicker";
 import { PairCard } from "@/components/PairCard";
-import { Card, SearchField, SectionTitle, Spinner } from "@/components/ui";
+import { Card, SearchField, SectionTitle, Skeleton, order } from "@/components/ui";
 import { firstName, fmtDay } from "@/lib/format";
 import { usePairs } from "@/lib/hooks";
 import { activeMood, moodOf } from "@/lib/mood";
 import { agreedBy, nextSession } from "@/lib/streak";
 import type { Profile } from "@/lib/types";
 
-function Feature({ href, icon, title, body }: { href: string; icon: ReactNode; title: string; body: string }) {
+function Feature({ i, href, icon, title, body }: { i: number; href: string; icon: ReactNode; title: string; body: string }) {
   return (
-    <Link href={href} className="flex items-center gap-4 rounded-[24px] bg-accent-soft p-4 transition-colors hover:bg-brand-soft">
+    <Link href={href} style={order(i)} className="press flex items-center gap-4 rounded-[24px] bg-accent-soft p-4 hover:bg-brand-soft">
       <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface text-brand">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-base font-bold text-brand">{title}</span>
@@ -85,7 +85,7 @@ function Home({ me }: { me: Profile }) {
       )}
 
       {!loaded ? (
-        <Spinner />
+        <Skeleton className="mt-6 h-56 rounded-[24px]" />
       ) : (
         featured && (
           <section className="mt-6">
@@ -123,11 +123,11 @@ function Home({ me }: { me: Profile }) {
         </section>
       )}
 
-      <section className="mt-6 space-y-3">
+      <section className="stagger mt-6 space-y-3">
         <SectionTitle>Cari teman belajar</SectionTitle>
-        <Feature href="/discover" icon={<MatchIcon size={28} />} title="Rekomendasi teman" body="Diurutkan dari kebiasaan, jadwal, dan mood hari ini" />
-        <Feature href="/discover?scope=kampus" icon={<Radar size={26} />} title="Teman di sekitarmu" body="Satu kampus atau satu kota, tanpa lokasi persis" />
-        <Feature href="/mood" icon={<MoodMondy mood={mood ?? "fokus"} size={40} />} title="Teman satu mood" body="Cari yang study mood-nya sama hari ini" />
+        <Feature i={1} href="/discover" icon={<MatchIcon size={28} />} title="Rekomendasi teman" body="Diurutkan dari kebiasaan, jadwal, dan mood hari ini" />
+        <Feature i={2} href="/discover?scope=kampus" icon={<Radar size={26} />} title="Teman di sekitarmu" body="Satu kampus atau satu kota, tanpa lokasi persis" />
+        <Feature i={3} href="/mood" icon={<MoodMondy mood={mood ?? "fokus"} size={40} lazy />} title="Teman satu mood" body="Cari yang study mood-nya sama hari ini" />
       </section>
     </AppShell>
   );

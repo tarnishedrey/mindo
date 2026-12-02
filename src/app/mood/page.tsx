@@ -2,30 +2,27 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { MoodIcon } from "@/components/icons";
-import { Spinner } from "@/components/ui";
-import { getRepo } from "@/lib/data";
+import { ListSkeleton, order } from "@/components/ui";
 import { activeMood, moods } from "@/lib/mood";
+import { useProfileList } from "@/lib/hooks";
 import type { Profile } from "@/lib/types";
 
 function MoodList({ me }: { me: Profile }) {
-  const [others, setOthers] = useState<Profile[] | null>(null);
-  useEffect(() => {
-    getRepo().listProfiles().then(setOthers).catch(() => setOthers([]));
-  }, []);
+  const { profiles, error } = useProfileList();
+  const others = profiles ?? (error ? [] : null);
   const count = (k: string) => (others ?? []).filter((p) => p.id !== me.id && activeMood(p) === k).length;
   const mine = activeMood(me);
 
   return (
     <AppShell me={me.id} back="/home" title="Teman satu mood" subtitle="Pilih study mood untuk melihat siapa yang sedang di mode itu hari ini.">
-      {!others && <Spinner />}
+      {!others && <ListSkeleton rows={5} tall />}
       {others && (
-        <div className="space-y-3">
-          {moods.map((m) => (
-            <Link key={m.key} href={`/mood/${m.key}`} className="flex items-center gap-4 rounded-[24px] p-4 transition-transform active:scale-[0.99]" style={{ background: m.tint }}>
+        <div className="stagger space-y-3">
+          {moods.map((m, i) => (
+            <Link key={m.key} href={`/mood/${m.key}`} className="press flex items-center gap-4 rounded-[24px] p-4" style={{ background: m.tint, ...order(i) }}>
               <span className="flex h-12 w-12 shrink-0 items-center justify-center text-brand">
                 <MoodIcon mood={m.key} size={40} />
               </span>

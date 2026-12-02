@@ -5,7 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { Mondy } from "@/components/Mondy";
 import { PairCard } from "@/components/PairCard";
-import { ButtonLink, Card, SectionTitle, Spinner } from "@/components/ui";
+import { ButtonLink, Card, SectionTitle, Skeleton } from "@/components/ui";
 import { firstName } from "@/lib/format";
 import { usePairs, type Pair } from "@/lib/hooks";
 import { faceOf, xpRules, type Face } from "@/lib/streak";
@@ -38,7 +38,7 @@ function MondyPage({ me }: { me: Profile }) {
 
   return (
     <AppShell me={me.id} title="Mondy" subtitle="Peliharaan yang kamu rawat bersama teman belajar">
-      {!loaded && <Spinner />}
+      {!loaded && <Skeleton className="h-64 rounded-[24px]" />}
 
       {loaded && !featured && (
         <Card className="flex flex-col items-center px-6 py-8 text-center">
@@ -95,7 +95,7 @@ function MondyPage({ me }: { me: Profile }) {
           <div className="mt-4 grid grid-cols-4 gap-2 border-t border-line pt-4">
             {faces.map(({ face, label }) => (
               <div key={face} className="flex flex-col items-center gap-1">
-                <Mondy face={face} size={48} />
+                <Mondy face={face} size={48} lazy />
                 <span className="text-[11px] text-muted">{label}</span>
               </div>
             ))}

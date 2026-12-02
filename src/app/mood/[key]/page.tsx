@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AppShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { MoodMondy } from "@/components/Mondy";
-import { Avatar, ButtonLink, EmptyState, ScoreRing, Spinner, Tag } from "@/components/ui";
-import { getRepo } from "@/lib/data";
+import { Avatar, ButtonLink, EmptyState, ListSkeleton, ScoreRing, Tag, order } from "@/components/ui";
 import { scoreMatch } from "@/lib/matching";
 import { activeMood, moods } from "@/lib/mood";
 import { toVector } from "@/lib/quiz";
+import { useProfileList } from "@/lib/hooks";
 import type { Mood, Profile } from "@/lib/types";
 
 const modeText = (answers: number[]) => {
@@ -21,10 +21,8 @@ const modeText = (answers: number[]) => {
 function People({ me }: { me: Profile }) {
   const { key } = useParams<{ key: string }>();
   const mood = moods.find((m) => m.key === key);
-  const [others, setOthers] = useState<Profile[] | null>(null);
-  useEffect(() => {
-    getRepo().listProfiles().then(setOthers).catch(() => setOthers([]));
-  }, []);
+  const { profiles, error } = useProfileList();
+  const others = profiles ?? (error ? [] : null);
 
   const list = useMemo(
     () =>
@@ -39,7 +37,7 @@ function People({ me }: { me: Profile }) {
 
   return (
     <AppShell me={me.id} back="/mood" title={mood.label} subtitle={`${mood.hint}. Diurutkan dari yang paling cocok denganmu.`}>
-      {!others && <Spinner />}
+      {!others && <ListSkeleton rows={4} />}
       {others && list.length === 0 && (
         <EmptyState
           art={<MoodMondy mood={key as Mood} size={96} />}
@@ -48,10 +46,10 @@ function People({ me }: { me: Profile }) {
           action={<ButtonLink href="/discover" variant="secondary">Lihat rekomendasi</ButtonLink>}
         />
       )}
-      <ul className="space-y-2.5">
-        {list.map(({ p, score }) => (
-          <li key={p.id}>
-            <Link href={`/profile/${p.id}`} className="flex items-center gap-3.5 rounded-[20px] bg-surface-2 px-4 py-3 transition-colors hover:bg-brand-soft">
+      <ul className="stagger space-y-2.5">
+        {list.map(({ p, score }, i) => (
+          <li key={p.id} style={order(i)}>
+            <Link href={`/profile/${p.id}`} className="press flex items-center gap-3.5 rounded-[20px] bg-surface-2 px-4 py-3 hover:bg-brand-soft">
               <Avatar name={p.fullName} size={44} />
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">

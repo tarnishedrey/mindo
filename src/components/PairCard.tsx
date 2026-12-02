@@ -17,7 +17,7 @@ export function StreakChip({ streak, className }: { streak: number; className?: 
         className,
       )}
     >
-      <Flame size={13} className={streak > 0 ? "fill-accent text-accent" : undefined} />
+      <Flame size={13} className={streak > 0 ? "flicker fill-accent text-accent" : undefined} />
       {streak} hari
     </span>
   );
@@ -47,7 +47,7 @@ export function PairCard({ pair, big }: { pair: Pair; big?: boolean }) {
     <div className="rounded-[24px] border border-line bg-surface p-4">
       <Link href={`/chat/${pair.conn.id}`} className="flex items-center gap-4">
         <div className={cx("flex shrink-0 items-center justify-center rounded-[20px] bg-accent-soft", big ? "h-24 w-24" : "h-[72px] w-[72px]")}>
-          <Mondy face={stats.face} size={big ? 76 : 56} className={big ? "animate-bob" : undefined} />
+          <Mondy key={stats.face} face={stats.face} size={big ? 76 : 56} className={big ? "animate-bob" : "animate-pop"} />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-muted">Mondy bersama</p>

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { isCampus } from "@/lib/campus";
 import { getRepo } from "@/lib/data";
+import { clearStore } from "@/lib/store";
 import type { AuthUser, Profile } from "@/lib/types";
 import { Spinner } from "./ui";
 
@@ -36,9 +37,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const repo = getRepo();
     let alive = true;
+    let current: string | null | undefined;
 
     const apply = async (u: AuthUser | null) => {
+      const id = u?.id ?? null;
+      if (id === current) {
+        if (u) setUser(u);
+        return;
+      }
+      if (current !== undefined) clearStore();
+      current = id;
       if (u && !isCampus(u.email)) {
+        current = null;
         await repo.signOut();
         setUser(null);
         setProfile(null);

@@ -2,7 +2,6 @@
 
 import { BookOpen, GraduationCap, Handshake, MapPin } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import { BackButton, PlainShell } from "@/components/AppShell";
 import { RequireProfile } from "@/components/AuthProvider";
 import { ConnectButton } from "@/components/ConnectButton";
@@ -10,9 +9,8 @@ import { HabitBars } from "@/components/HabitBars";
 import { PactRules } from "@/components/Pact";
 import { SafetyMenu } from "@/components/Safety";
 import { ScheduleGrid } from "@/components/ScheduleGrid";
-import { Avatar, Card, EmptyState, ScoreRing, Spinner, Tag } from "@/components/ui";
-import { getRepo } from "@/lib/data";
-import { useConns } from "@/lib/hooks";
+import { Avatar, Card, EmptyState, ScoreRing, Skeleton, Tag } from "@/components/ui";
+import { useConns, useProfile } from "@/lib/hooks";
 import { moodWeight, scoreMatch, weights } from "@/lib/matching";
 import { activeMood, moodLabel } from "@/lib/mood";
 import { suggestPact } from "@/lib/pact";
@@ -44,17 +42,27 @@ function Bar({ label, value, weight }: { label: string; value: number; weight: n
   );
 }
 
+function ProfileSkeleton() {
+  return (
+    <PlainShell>
+      <div className="flex flex-col items-center px-5 pt-16" role="status" aria-label="Memuat profil">
+        <Skeleton className="h-24 w-24 rounded-full" />
+        <Skeleton className="mt-4 h-6 w-48 rounded-full" />
+        <Skeleton className="mt-2 h-4 w-56 rounded-full" />
+        <Skeleton className="mt-6 h-40 w-full rounded-[20px]" />
+      </div>
+    </PlainShell>
+  );
+}
+
 function ProfileView({ me }: { me: Profile }) {
   const router = useRouter();
   const { id } = useParams<{ id: string }>();
-  const [other, setOther] = useState<Profile | null | undefined>(undefined);
+  const { profile: found, ready } = useProfile(id === me.id ? "" : id);
+  const other = id === me.id ? me : found;
   const conns = useConns(me.id);
 
-  useEffect(() => {
-    getRepo().getProfile(id).then(setOther).catch(() => setOther(null));
-  }, [id]);
-
-  if (other === undefined) return <Spinner />;
+  if (!other && !ready) return <ProfileSkeleton />;
   if (!other) return <EmptyState title="Profil tidak ditemukan" body="Mungkin akunnya sudah dihapus." />;
 
   const match = scoreMatch(me, other);
