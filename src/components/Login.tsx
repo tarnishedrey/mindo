@@ -1,19 +1,17 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
-import { isCampus } from "@/lib/campus";
+import { useEffect, useState } from "react";
 import { demoAccount, getRepo, RepoError } from "@/lib/data";
 import { PlainShell } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { DemoNotice } from "./DemoNotice";
 import { Logo } from "./Logo";
 import { MondyHello, helloKey } from "./Hello";
-import { Button, ErrorNote, Field, Input, Spinner } from "./ui";
-
+import { Button, ErrorNote, Spinner } from "./ui";
 
 const demoJudge = { email: "juri@demo.mindo.test", password: "mindo-demo" };
-const demoPass = "mindo-demo-local";
+const demoStudent = { email: "mahasiswa@student.ub.ac.id", password: "mindo-demo-local" };
 
 function GoogleIcon() {
   return (
@@ -34,7 +32,6 @@ export function Login() {
   const repo = getRepo();
   const isDemo = repo.mode === "demo";
 
-  const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const flag = params.get("error");
   const [busy, setBusy] = useState(false);
@@ -70,19 +67,15 @@ export function Login() {
     }
   }
 
-  const google = () => run(() => repo.signInGoogle(next));
-
-  function demoLogin(e: FormEvent) {
-    e.preventDefault();
-    void run(async () => {
-      if (!isCampus(email)) throw new RepoError("Gunakan email kampus yang berakhiran .ac.id.");
+  const google = () =>
+    run(async () => {
+      if (!isDemo) return repo.signInGoogle(next);
       try {
-        await repo.signIn(email, demoPass);
+        await repo.signIn(demoStudent.email, demoStudent.password);
       } catch {
-        await repo.signUp(email, demoPass);
+        await repo.signUp(demoStudent.email, demoStudent.password);
       }
     });
-  }
 
   function judgeLogin() {
     if (!judge) return;
@@ -121,26 +114,15 @@ export function Login() {
         <div className="relative space-y-3 rounded-[24px] border border-line bg-surface p-4 shadow-[0_-6px_24px_rgba(63,38,20,0.06)]">
           <ErrorNote>{error}</ErrorNote>
 
-          {isDemo ? (
-            <form onSubmit={demoLogin} className="space-y-3">
-              <Field label="Email kampus" hint="Mode demo: login Google disimulasikan, cukup isi email .ac.id.">
-                <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@student.ub.ac.id" />
-              </Field>
-              <Button type="submit" block disabled={busy}>
-                Masuk dengan akun kampus
-              </Button>
-            </form>
-          ) : (
-            <>
-              <Button variant="secondary" block disabled={busy} onClick={google} className="border-line text-ink">
-                <GoogleIcon /> {busy ? "Mengalihkan ke Google…" : "Masuk dengan Google kampus"}
-              </Button>
-              <p className="text-center text-xs text-muted">Khusus akun Google kampus (email .ac.id).</p>
-            </>
-          )}
+          <Button variant="secondary" block disabled={busy} onClick={google} className="border-line text-ink">
+            <GoogleIcon /> {busy ? "Mengalihkan ke Google…" : "Masuk dengan Google kampus"}
+          </Button>
+          <p className="text-center text-xs text-muted">
+            {isDemo ? "Mode demo: login Google disimulasikan dengan akun mahasiswa contoh." : "Khusus akun Google kampus (email .ac.id)."}
+          </p>
 
           {judge && (
-            <Button variant={isDemo ? "secondary" : "ghost"} block onClick={judgeLogin} disabled={busy}>
+            <Button variant="ghost" block onClick={judgeLogin} disabled={busy}>
               Masuk sebagai juri (akun demo)
             </Button>
           )}
