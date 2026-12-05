@@ -8,7 +8,7 @@ import { PlainShell } from "./AppShell";
 import { useAuth } from "./AuthProvider";
 import { DemoNotice } from "./DemoNotice";
 import { Logo } from "./Logo";
-import { MondyWave } from "./Mondy";
+import { MondyHello, helloKey } from "./Hello";
 import { Button, ErrorNote, Field, Input, Spinner } from "./ui";
 
 
@@ -52,6 +52,13 @@ export function Login() {
     if (!loading && user) router.replace(profile?.quizAnswers ? next : "/onboarding");
   }, [loading, user, profile, next, router]);
 
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(helloKey, "1");
+    } catch {
+    }
+  }, []);
+
   async function run(fn: () => Promise<void>) {
     setError("");
     setBusy(true);
@@ -93,13 +100,13 @@ export function Login() {
 
   return (
     <PlainShell>
-      <div className="relative flex flex-1 flex-col overflow-hidden px-6 pt-10">
+      <div className="flex flex-1 flex-col px-6 pb-8 pt-8">
         <div className="flex justify-center">
-          <Logo size={40} />
+          <Logo size={36} />
         </div>
 
-        <section className="mt-12">
-          <h1 className="text-[34px] font-bold leading-[1.1] tracking-tight">
+        <section className="mt-8">
+          <h1 className="text-[clamp(26px,8vw,32px)] font-bold leading-[1.1] tracking-tight">
             Belajar lebih asyik,
             <br />
             bareng-bareng!
@@ -109,7 +116,9 @@ export function Login() {
           </p>
         </section>
 
-        <div className="mt-8 space-y-3">
+        <MondyHello className="pointer-events-none mt-2" width={200} text="Hai, aku Mondy!" />
+
+        <div className="relative space-y-3 rounded-[24px] border border-line bg-surface p-4 shadow-[0_-6px_24px_rgba(63,38,20,0.06)]">
           <ErrorNote>{error}</ErrorNote>
 
           {isDemo ? (
@@ -135,11 +144,9 @@ export function Login() {
               Masuk sebagai juri (akun demo)
             </Button>
           )}
-          <DemoNotice />
         </div>
-
-        <div className="pointer-events-none -mb-2 mt-auto flex justify-center pt-8" aria-hidden>
-          <MondyWave width={280} />
+        <div className="mt-3">
+          <DemoNotice />
         </div>
       </div>
     </PlainShell>
